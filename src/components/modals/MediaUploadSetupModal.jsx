@@ -5,6 +5,13 @@ import Button from '../ui/Button';
 import FileTypeIcon from '../ui/FileTypeIcon';
 import { formatFileSize } from '../../utils/upload';
 
+/**
+ * @param {{
+ *   items?: Array<{ index: number; category: string; originalName: string; defaultTitle: string; size: number }>;
+ *   onApply: (updatesByIndex: Record<string | number, { custom_title?: string; custom_cover?: File | null }>) => void;
+ *   onClose: () => void;
+ * }} props
+ */
 export default function MediaUploadSetupModal({ items = [], onApply, onClose }) {
     const { t } = useTranslation();
     const [drafts, setDrafts] = useState({});

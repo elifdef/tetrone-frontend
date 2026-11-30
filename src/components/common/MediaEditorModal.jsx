@@ -109,6 +109,15 @@ const LayerItem = ({ layer, level = 0, actions, t, selectedObjectId, activeFolde
     );
 };
 
+/**
+ * @param {{
+ *   isOpen: boolean;
+ *   file: unknown;
+ *   onClose: () => void;
+ *   onSave: (newFile: any) => void;
+ *   stickerPacks?: unknown[];
+ * }} props
+ */
 export default function MediaEditorModal({ isOpen, file, onClose, onSave, stickerPacks = [] }) {
     const { t } = useTranslation();
     const { refs, state, actions, modules } = useMediaEditor({ isOpen, file, onSave, t, stickerPacks });

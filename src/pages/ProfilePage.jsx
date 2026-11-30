@@ -4,7 +4,7 @@ import { useContext } from "react";
 import { Navigate } from "react-router";
 import { AuthContext } from "../context/AuthContext";
 import UserProfileCard from "../components/profile/UserProfileCard";
-import UserWall from "../components/post/UserWall";
+import UserWall from "@features/post/components/UserWall";
 import { usePageTitle } from "../hooks/usePageTitle";
 import chatService from "../services/chat.service";
 import { notifyError } from "../components/common/Notify";

@@ -36,6 +36,10 @@ function mockHandle<T extends object>(data: T, status = 200): ApiRequestHandle<T
         catch(onrejected) {
             return Promise.resolve(response).catch(onrejected);
         },
+        finally(onfinally) {
+            return Promise.resolve(response).finally(onfinally);
+        },
+        [Symbol.toStringTag]: 'Promise',
     };
     return handle;
 }

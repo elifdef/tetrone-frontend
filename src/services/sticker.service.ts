@@ -1,5 +1,20 @@
 import fetchClient from '../api/client';
-import { clearStickerPacksCache } from '../components/editor/StickerPicker';
+import { clearStickerPacksCache, type PickerStickerPack } from '../components/editor/StickerPicker';
+
+export interface MyStickerPacksResponse {
+    code?: string;
+    packs?: PickerStickerPack[];
+    data?: PickerStickerPack[];
+}
+
+export interface GlobalStickerPacksResponse {
+    code?: string;
+    packs?: Array<{
+        id: number;
+        title: string;
+        cover_url: string;
+    }>;
+}
 
 export interface StickerPackPayload {
     title?: string;
@@ -19,7 +34,12 @@ const StickerService = {
         return fetchClient(`/stickers/catalog${prefix}${queryString}`);
     },
 
-    getMyPacks: () => fetchClient('/stickers/my'),
+    getMyPacks: () => fetchClient<MyStickerPacksResponse>('/stickers/my'),
+
+    searchGlobalPacks: (query = '') => {
+        const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
+        return fetchClient<GlobalStickerPacksResponse>(`/stickers/catalog${qs}`);
+    },
 
     createPack: (data: Required<Pick<StickerPackPayload, 'title'>> & StickerPackPayload) => {
         clearStickerPacksCache();

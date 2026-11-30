@@ -4,11 +4,12 @@ import { AuthContext } from '@/context/AuthContext';
 import { SpaceContext } from '@/context/space-context';
 import SpaceService from '@/services/space.service';
 import InfiniteScrollList from '@/components/common/InfiniteScrollList';
-import PostItem from '@/components/post/PostItem';
-import CreatePostForm from '@/components/post/CreatePostForm';
-import PostService from '@/services/post.service';
+import PostItem from '@features/post/components/PostItem';
+import CreatePostForm from '@features/post/components/CreatePostForm';
+import PostService from '@features/post/services/post.service';
 import { notifyError, notifySuccess } from '@/components/common/Notify';
 import type { SpaceData, SpacePost } from '@/types/space';
+import type { CreatePostPayload } from '@features/post/types/post';
 
 interface SpaceWallContentProps {
     space: SpaceData;
@@ -91,7 +92,7 @@ const SpaceWallContent = ({ space, canManageMembers, canPost }: SpaceWallContent
         }
     };
 
-    const handlePostCreated = (finalData: Record<string, unknown>): Promise<boolean> => {
+    const handlePostCreated = (finalData: CreatePostPayload): Promise<boolean> => {
         return new Promise((resolve) => {
             PostService.create({
                 ...finalData,

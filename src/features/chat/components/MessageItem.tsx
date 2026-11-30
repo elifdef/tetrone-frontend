@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import Avatar from '@ui/Avatar';
-import RichText from '@common/RichText.jsx';
+import RichText from '@common/RichText';
 import MessageActions from './MessageActions';
 import MessageStatusTicks from './MessageStatusTicks';
 import MessageContent from './message/MessageContent';

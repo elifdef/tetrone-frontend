@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import useOnClickOutside from '@/components/editor/hooks/useOnClickOutside';
 import Avatar from '@/components/ui/Avatar';
 import type { UserData } from '@/types/user';
+import type { PostAuthor } from '@features/post/types/post';
 
 export interface SpaceEntity {
     username: string;
@@ -11,7 +12,7 @@ export interface SpaceEntity {
 }
 
 export interface IdentitySwitcherProps {
-    currentUser: UserData;
+    currentUser: PostAuthor | UserData;
     ownedSpaces: SpaceEntity[];
     selectedUsername: string;
     onChangeIdentity: (username: string) => void;

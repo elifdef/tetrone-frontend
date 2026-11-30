@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import ActivityService from '@/services/activity.service';
-import PostService from '@/services/post.service';
-import PostItem from '@/components/post/PostItem';
+import PostService from '@features/post/services/post.service';
+import PostItem from '@features/post/components/PostItem';
 import InfiniteScrollList from '@/components/common/InfiniteScrollList';
 import { useModal } from '@/app/providers/modal-context';
 import type { SpacePost } from '@/types/space';
@@ -106,7 +106,7 @@ export default function MyRepostsTab({ onCountUpdate }: MyRepostsTabProps) {
                     <PostItem
                         post={post}
                         isOwner={true}
-                        onDelete={(id) => void handleDelete(id)}
+                        onDelete={(id: number | string) => void handleDelete(id)}
                     />
                 </div>
             ))}

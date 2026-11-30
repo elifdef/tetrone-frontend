@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import Avatar from '../ui/Avatar';
-import RichText from './RichText.jsx';
+import RichText from './RichText';
 import { isTipTapDoc, type TipTapDoc } from '@/types/tiptap';
 import type { UserData } from '@/types/user';
 

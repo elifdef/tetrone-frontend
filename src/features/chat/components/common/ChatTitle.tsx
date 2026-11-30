@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import RichText from '@common/RichText.jsx';
+import RichText from '@common/RichText';
 import { parseRichText } from '../utils/messageParser';
 import type { ChatData } from '@/types/chat';
 

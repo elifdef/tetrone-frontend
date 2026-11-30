@@ -1,4 +1,5 @@
 import type { TipTapDoc, UserData } from './user';
+import type { PostEntity } from '@features/post/types/post';
 
 export type ChatRoleValue = 'owner' | 'admin' | 'member';
 
@@ -23,7 +24,7 @@ export interface ChatAttachmentPreview {
 export interface SharedEntityData {
     type: 'post' | 'comment' | 'user' | string;
     is_deleted?: boolean;
-    post?: Record<string, unknown> | null;
+    post?: PostEntity | null;
     comment?: Record<string, unknown> | null;
     user?: UserData | null;
     id?: number | string | null;

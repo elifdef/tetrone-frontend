@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { AuthContext } from '../../context/AuthContext.jsx';
 import { useModal } from '../../context/ModalContext.jsx';
 import { notifyError } from '../common/Notify.jsx';
-import PostItem from '../post/PostItem.jsx';
+import PostItem from '@features/post/components/PostItem';
 import Button from '../ui/Button.jsx';
 import Modal from '../modals/Modal.jsx';
 

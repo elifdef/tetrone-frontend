@@ -5,7 +5,7 @@ import { extractDebugAttachments, isTetroneDebugEnabled } from '../utils/debug';
 import type { ApiErrorResponse, ApiRequestHandle, ApiResponse } from '@/types/api';
 
 export interface FetchClientOptions extends Omit<RequestInit, 'body' | 'headers'> {
-    body?: Record<string, unknown> | FormData | string | null;
+    body?: object | FormData | string | null;
     headers?: Record<string, string>;
     silentAuth?: boolean;
     silent?: boolean;
@@ -92,6 +92,14 @@ class ApiRequest<T extends object = Record<string, unknown>> implements ApiReque
         onrejected?: ((reason: unknown) => TResult | PromiseLike<TResult>) | null
     ): Promise<ApiResponse<T> | TResult> {
         return this.promise.catch(onrejected);
+    }
+
+    finally(onfinally?: (() => void) | null): Promise<ApiResponse<T>> {
+        return this.promise.finally(onfinally);
+    }
+
+    get [Symbol.toStringTag](): string {
+        return 'Promise';
     }
 }
 

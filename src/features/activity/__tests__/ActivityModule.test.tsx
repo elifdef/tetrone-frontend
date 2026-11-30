@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import ActivityPage from '@/pages/ActivityPage';
 import ActivityService from '@/services/activity.service';
 import CommentService from '@/services/comment.service';
-import PostService from '@/services/post.service';
+import PostService from '@features/post/services/post.service';
 import { ModalContext, type ModalContextValue } from '@/app/providers/modal-context';
 import type { ApiErrorResponse, ApiRequestHandle, ApiResponse } from '@/types/api';
 
@@ -16,6 +17,7 @@ vi.mock('react-i18next', () => ({
         t: mockT,
         i18n: mockI18n,
     }),
+    initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
 vi.mock('@/hooks/usePageTitle', () => ({
@@ -35,7 +37,7 @@ vi.mock('@/components/common/Notify', () => ({
     notifySuccess: vi.fn(),
 }));
 
-vi.mock('@/components/post/PostItem', () => ({
+vi.mock('@features/post/components/PostItem', () => ({
     default: ({
         post,
         onLikeToggle,
@@ -87,6 +89,10 @@ function mockHandle<T extends object>(data: T, isError = false): ApiRequestHandl
         catch(onrejected) {
             return Promise.resolve(response).catch(onrejected);
         },
+        finally(onfinally) {
+            return Promise.resolve(response).finally(onfinally);
+        },
+        [Symbol.toStringTag]: 'Promise',
     };
 
     return handle;
@@ -101,14 +107,20 @@ const defaultModalValue: ModalContextValue = {
 };
 
 function renderActivityPage(initialEntry = '/activity', modalOverride?: Partial<ModalContextValue>) {
+    const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+
     return render(
-        <ModalContext.Provider value={{ ...defaultModalValue, ...modalOverride }}>
-            <MemoryRouter initialEntries={[initialEntry]}>
-                <Routes>
-                    <Route path="/activity" element={<ActivityPage />} />
-                </Routes>
-            </MemoryRouter>
-        </ModalContext.Provider>
+        <QueryClientProvider client={queryClient}>
+            <ModalContext.Provider value={{ ...defaultModalValue, ...modalOverride }}>
+                <MemoryRouter initialEntries={[initialEntry]}>
+                    <Routes>
+                        <Route path="/activity" element={<ActivityPage />} />
+                    </Routes>
+                </MemoryRouter>
+            </ModalContext.Provider>
+        </QueryClientProvider>
     );
 }
 

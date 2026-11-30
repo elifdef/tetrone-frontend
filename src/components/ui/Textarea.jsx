@@ -1,5 +1,6 @@
 import { forwardRef } from 'react';
 
+/** @type {import('react').ForwardRefExoticComponent<import('react').TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: import('react').ReactNode; error?: any } & import('react').RefAttributes<HTMLTextAreaElement>>} */
 const Textarea = forwardRef(({ label, className = "", error, ...props }, ref) => {
     const baseStyles = "w-full px-[10px] py-[8px] border bg-input-bg text-text-main text-[13px] rounded transition-colors duration-200 focus:outline-none resize-y min-h-[80px]";
 

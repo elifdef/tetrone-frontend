@@ -116,7 +116,23 @@ describe('Chat utils & hooks', () => {
             ...baseChat,
             last_message_shareable: {
                 type: 'post',
-                post: { poll: { id: 1 } },
+                post: {
+                    id: 10,
+                    poll: {
+                        question: 'Q',
+                        type: 'regular',
+                        is_anonymous: false,
+                        can_change_vote: true,
+                        is_multiple_choice: false,
+                        is_closed: false,
+                        options: [],
+                        explanation: null,
+                        results: {},
+                        voters: {},
+                        voted_option_ids: [],
+                        total_voters_count: 0,
+                    },
+                },
             },
             last_message_author_type: 'group',
         };
@@ -248,6 +264,8 @@ describe('Chat utils & hooks', () => {
             },
             then: vi.fn(),
             catch: vi.fn(),
+            finally: vi.fn(),
+            [Symbol.toStringTag]: 'Promise',
         };
 
         vi.mocked(chatService.inviteGroupMember).mockReturnValue(mockHandle);

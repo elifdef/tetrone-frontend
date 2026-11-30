@@ -4,7 +4,7 @@ import { AuthContext } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { useUserProfileLogic } from "./hooks/useUserProfileLogic";
 import { useDateFormatter } from "../../hooks/useDateFormatter";
-import PostService from "../../services/post.service";
+import PostService from "@features/post/services/post.service";
 import { notifyError } from "../common/Notify";
 import ClassicProfileCard from "./classic/ClassicProfileCard";
 import ModernProfileCard from "./modern/ModernProfileCard";

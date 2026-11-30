@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import RichText from '@common/RichText.jsx';
+import RichText from '@common/RichText';
 import MessageReplyQuote from '../MessageReplyQuote';
 import MessageShareableCard from '../MessageShareableCard';
 import MessageAttachmentsList from '../MessageAttachmentsList';

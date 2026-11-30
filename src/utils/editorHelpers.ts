@@ -8,10 +8,12 @@ import {
     type TipTapNode,
 } from '@/types/tiptap';
 
-type DocLike = TipTapDoc | TipTapNode | Record<string, unknown> | null | undefined;
+type DocLike = TipTapDoc | TipTapNode | Record<string, unknown> | string | null | undefined;
 
 export const isEditorEmpty = (doc: DocLike): boolean => {
-    if (!doc || typeof doc !== 'object') return true;
+    if (!doc) return true;
+    if (typeof doc === 'string') return doc.trim() === '';
+    if (typeof doc !== 'object') return true;
 
     let hasContent = false;
     const checkNode = (node: TipTapAnyNode): void => {
@@ -83,7 +85,7 @@ export const extractPreviewText = (
             };
 
             extract(parsed);
-            return text.trim() || (t ? t('messages.media') : 'Медіа');
+            return text.trim() || t('messages.media');
         }
 
         return String(textStr);

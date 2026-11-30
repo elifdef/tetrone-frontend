@@ -93,12 +93,16 @@ export default function MessageAttachmentsList({ files = [], activeChat = null }
                                         status: file.status || 'ready',
                                         meta: file.meta || null,
                                     }}
-                                    sourceInfo={{
-                                        type: 'chat',
-                                        id: chatIdentifier,
-                                        url: chatUrl,
-                                        name: file.name,
-                                    }}
+                                    sourceInfo={
+                                        chatIdentifier
+                                            ? {
+                                                  type: 'chat',
+                                                  id: chatIdentifier,
+                                                  url: chatUrl ?? undefined,
+                                                  name: file.name,
+                                              }
+                                            : null
+                                    }
                                     onSourceClick={undefined}
                                 />
                             </div>

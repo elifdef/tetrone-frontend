@@ -27,6 +27,7 @@ export interface UserPersonalization {
     banner_color: string | null;
     username_color: string | null;
     banner_image: string | null;
+    [key: string]: unknown;
 }
 
 export interface UserPermissions {

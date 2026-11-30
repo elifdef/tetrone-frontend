@@ -1,4 +1,12 @@
 import fetchClient from '../api/client';
+import type { PaginationMeta } from '@/types/api';
+import type { PostEntity } from '@features/post/types/post';
+
+export interface FeedResponse {
+    code?: string;
+    posts?: PostEntity[];
+    meta?: PaginationMeta;
+}
 
 const FeedService = {
     getFeed: async (
@@ -13,7 +21,7 @@ const FeedService = {
             url += `&hashtag=${encodeURIComponent(hashtag)}`;
         }
 
-        return fetchClient(url, { signal });
+        return fetchClient<FeedResponse>(url, { signal });
     },
 };
 

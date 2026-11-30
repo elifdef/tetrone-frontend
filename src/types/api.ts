@@ -30,4 +30,6 @@ export interface ApiRequestHandle<T extends object = Record<string, unknown>> {
     catch: <TResult = never>(
         onrejected?: ((reason: unknown) => TResult | PromiseLike<TResult>) | null
     ) => Promise<ApiResponse<T> | TResult>;
+    finally: (onfinally?: (() => void) | null) => Promise<ApiResponse<T>>;
+    readonly [Symbol.toStringTag]: string;
 }

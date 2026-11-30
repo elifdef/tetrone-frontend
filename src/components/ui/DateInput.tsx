@@ -25,6 +25,7 @@ export interface DateInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
     minYear?: number;
     maxYear?: number;
     minDate?: string;
+    showTimeSelect?: boolean;
 }
 
 interface CalendarCell {

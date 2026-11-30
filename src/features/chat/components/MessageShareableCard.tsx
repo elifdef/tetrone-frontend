@@ -1,9 +1,9 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import Avatar from '@ui/Avatar';
-import RichText from '@common/RichText.jsx';
+import RichText from '@common/RichText';
 import UserMiniCard from '@common/UserMiniCard';
-import PostItem from '@components/post/PostItem.jsx';
+import PostItem from '@features/post/components/PostItem';
 import { parseRichText } from './utils/messageParser';
 import type { SharedEntityData } from '@/types/chat';
 import type { TipTapDoc } from '@/types/tiptap';

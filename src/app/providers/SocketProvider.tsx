@@ -44,9 +44,7 @@ export const SocketProvider = ({ children }: SocketProviderProps) => {
         });
 
         newSocket.on('connect', () => {
-            if (APP_ENV === 'dev') {
-                console.log('socket connected');
-            }
+            console.log('socket connected');
         });
 
         newSocket.on('online_users_list', (users: string[]) => {

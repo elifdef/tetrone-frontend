@@ -145,6 +145,8 @@ describe('GroupInfoSection', () => {
             },
             then: vi.fn(),
             catch: vi.fn(),
+            finally: vi.fn(),
+            [Symbol.toStringTag]: 'Promise',
         };
 
         vi.mocked(userService.searchUsers).mockReturnValue(mockHandle);

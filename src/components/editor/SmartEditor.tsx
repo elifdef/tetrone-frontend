@@ -13,7 +13,7 @@ import { EmojiIcon, FormatTextIcon } from '@ui/Icons';
 import type { EditorPresetName, TipTapDoc } from '@/types/tiptap';
 
 export interface SmartEditorProps {
-    value?: TipTapDoc | Record<string, unknown> | null;
+    value?: TipTapDoc | Record<string, unknown> | string | null;
     onChange?: (doc: TipTapDoc) => void;
     placeholder?: string;
     className?: string;

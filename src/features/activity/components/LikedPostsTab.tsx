@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import ActivityService from '@/services/activity.service';
-import PostItem from '@/components/post/PostItem';
+import PostItem from '@features/post/components/PostItem';
 import InfiniteScrollList from '@/components/common/InfiniteScrollList';
 import type { SpacePost } from '@/types/space';
 

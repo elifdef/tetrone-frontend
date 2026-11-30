@@ -1,14 +1,27 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import CommentsSection from "../comments/CommentsSection.jsx";
-import PostFooter from "../post/PostFooter.jsx";
-import PostHeader from "../post/PostHeader.jsx";
-import RichText from "../common/RichText.jsx";
-import { usePostMedia } from "../post/hooks/usePostMedia.js";
-import VideoPlayer from "../ui/VideoPlayer";
-import { usePostActions } from "../post/hooks/usePostActions.js";
-import Modal from "./Modal.jsx";
+import CommentsSection from "@components/comments/CommentsSection";
+import PostFooter from "@features/post/components//PostFooter";
+import PostHeader from "@features/post/components/PostHeader";
+import RichText from "@common/RichText";
+import { usePostMedia } from "@features/post/hooks/usePostMedia";
+import VideoPlayer from "@ui/VideoPlayer";
+import { usePostActions } from "@features/post/hooks/usePostActions";
+import Modal from "./Modal";
 
+/**
+ * @param {{
+ *   isOpen: boolean;
+ *   mediaId: string | number;
+ *   post?: Record<string, any> | null;
+ *   onClose: () => void;
+ *   onUpdate?: (updatedPost?: Record<string, any>) => void;
+ *   onNext?: (e?: unknown) => void;
+ *   onPrev?: (e?: unknown) => void;
+ *   listCurrent?: number;
+ *   listTotal?: number;
+ * }} props
+ */
 export default function PhotoModal({ isOpen, mediaId, post, onClose, onUpdate, onNext, onPrev, listCurrent, listTotal }) {
     const { t } = useTranslation();
     const [currentIndex, setCurrentIndex] = useState(0);

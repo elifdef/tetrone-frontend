@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import Avatar from '@ui/Avatar';
-import RichText from '@common/RichText.jsx';
+import RichText from '@common/RichText';
 import MessageAttachmentsList from './MessageAttachmentsList';
 import MessageShareableCard from './MessageShareableCard';
 import { parseRichText, hasRichContent } from './utils/messageParser';
