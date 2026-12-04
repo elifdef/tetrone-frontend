@@ -5,6 +5,7 @@ import MessageReplyQuote from '../MessageReplyQuote';
 import MessageShareableCard from '../MessageShareableCard';
 import MessageAttachmentsList from '../MessageAttachmentsList';
 import { parseRichText, hasRichContent } from '../utils/messageParser';
+import { isOnlyStickers } from '@utils/editorHelpers';
 import type { ChatData, ChatMessageItem } from '@/types/chat';
 import type { UserData } from '@/types/user';
 
@@ -28,6 +29,8 @@ export default React.memo(function MessageContent({
         return parseRichText(msg.text);
     }, [msg.text]);
 
+    const onlyStickers = useMemo(() => isOnlyStickers(parsedDoc), [parsedDoc]);
+
     return (
         <>
             {msg.reply_to && (
@@ -42,14 +45,22 @@ export default React.memo(function MessageContent({
             )}
 
             {parsedDoc && (
-                <div className="text-[12px] text-text-main leading-[1.4] break-words">
+                <div
+                    className={`text-[12px] text-text-main leading-[1.4] break-words ${
+                        onlyStickers ? 'post-only-stickers' : ''
+                    }`}
+                >
                     <RichText
                         text={parsedDoc}
-                        className="post-text inline [&_p]:inline [&_p]:m-0"
+                        className={onlyStickers ? 'post-text' : 'post-text inline [&_p]:inline [&_p]:m-0'}
                         limit={100000}
                     />
                     {showStatusBadges && (
-                        <span className="inline-flex items-center gap-[4px] ml-[6px] text-[10px] text-text-muted">
+                        <span
+                            className={`inline-flex items-center gap-[4px] text-[10px] text-text-muted ${
+                                onlyStickers ? 'mt-[2px]' : 'ml-[6px]'
+                            }`}
+                        >
                             {msg.status === 'sending' && (
                                 <span>{t('chat.viewer.mod_sending')}</span>
                             )}
