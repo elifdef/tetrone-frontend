@@ -223,6 +223,7 @@ const PostItem = ({
                     onShareToChat={() => setIsShareModalOpen(true)}
                     isReposting={isReposting}
                     readonly={readonly}
+                    isGuest={!currentUsername}
                 />
             )}
 
@@ -265,5 +266,7 @@ export default memo(PostItem, (prevProps, nextProps) => {
     if (JSON.stringify(prevProps.post.content) !== JSON.stringify(nextProps.post.content)) return false;
     if (prevProps.post.attachments !== nextProps.post.attachments) return false;
     if (prevProps.post.recent_comments !== nextProps.post.recent_comments) return false;
+    if (prevProps.currentUsername !== nextProps.currentUsername) return false;
+    if (prevProps.readonly !== nextProps.readonly) return false;
     return true;
 });

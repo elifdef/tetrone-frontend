@@ -13,6 +13,9 @@ import StickerPicker from '@components/editor/StickerPicker';
 import PostAttachmentsDebugList from '@components/debug/PostAttachmentsDebugList';
 import Avatar from '@ui/Avatar';
 import RichText from '@common/RichText';
+import PostService from '@features/post/services/post.service';
+import PostReactionsModal from '@features/post/modals/PostReactionsModal';
+import type { PostInteractionUser } from '@features/post/types/post';
 import { LikeIcon, CommentIcon, RepostIcon } from '@ui/Icons';
 
 export interface FooterCommentAuthor {
@@ -80,6 +83,7 @@ export interface PostFooterProps {
     isReposting?: boolean;
     className?: string;
     readonly?: boolean;
+    isGuest?: boolean;
 }
 
 interface PreviewCommentNodeProps {
@@ -174,10 +178,10 @@ export default function PostFooter({
     isReposting = false,
     className,
     readonly = false,
+    isGuest = false,
 }: PostFooterProps) {
     const { t } = useTranslation();
     const formatDate = useDateFormatter();
-    const [showPicker, setShowPicker] = useState<boolean>(false);
     const previewTree = useMemo<FooterCommentNode[]>(
         () =>
             Array.isArray(recentComments) && recentComments.length > 0
@@ -186,16 +190,62 @@ export default function PostFooter({
         [recentComments]
     );
     const [showRepostMenu, setShowRepostMenu] = useState<boolean>(false);
-    const hideTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
     const repostMenuRef = useRef<HTMLDivElement | null>(null);
+
+    const canViewLists = !isGuest;
+
+    const [contextPickerPos, setContextPickerPos] = useState<{ x: number; y: number } | null>(null);
+
+    const [showLikesPreview, setShowLikesPreview] = useState(false);
+    const [likesPreviewUsers, setLikesPreviewUsers] = useState<PostInteractionUser[]>([]);
+    const [likesPreviewLoading, setLikesPreviewLoading] = useState(false);
+    const likesCacheRef = useRef<{ ts: number; users: PostInteractionUser[] } | null>(null);
+    const likesHoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const likesLeaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const [hoveredStickerId, setHoveredStickerId] = useState<number | string | null>(null);
+    const [reactorsPreviewMap, setReactorsPreviewMap] = useState<Record<string, PostInteractionUser[]>>({});
+    const [reactorsPreviewLoading, setReactorsPreviewLoading] = useState(false);
+    const reactorsCacheRef = useRef<{ ts: number; map: Record<string, PostInteractionUser[]> } | null>(null);
+    const reactionHoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const reactionLeaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const [modalState, setModalState] = useState<{
+        isOpen: boolean;
+        mode: 'likes' | 'reactions';
+        stickerId?: number | string | null;
+    }>({ isOpen: false, mode: 'likes', stickerId: null });
 
     useEffect(() => {
         return () => {
-            if (hideTimeout.current !== null) {
-                clearTimeout(hideTimeout.current);
-            }
+            if (likesHoverTimer.current) clearTimeout(likesHoverTimer.current);
+            if (likesLeaveTimer.current) clearTimeout(likesLeaveTimer.current);
+            if (reactionHoverTimer.current) clearTimeout(reactionHoverTimer.current);
+            if (reactionLeaveTimer.current) clearTimeout(reactionLeaveTimer.current);
         };
     }, []);
+
+    useEffect(() => {
+        if (!contextPickerPos) return;
+        const close = () => setContextPickerPos(null);
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') close();
+        };
+        document.addEventListener('mousedown', close);
+        window.addEventListener('keydown', onKey);
+        return () => {
+            document.removeEventListener('mousedown', close);
+            window.removeEventListener('keydown', onKey);
+        };
+    }, [contextPickerPos]);
+
+    useEffect(() => {
+        likesCacheRef.current = null;
+    }, [likesCount, isLiked]);
+
+    useEffect(() => {
+        reactorsCacheRef.current = null;
+    }, [reactions]);
 
     useEffect(() => {
         const handleClickOutside = (e: globalThis.MouseEvent) => {
@@ -213,15 +263,76 @@ export default function PostFooter({
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [showRepostMenu]);
 
-    const handleMouseEnter = () => {
-        if (readonly) return;
-        if (hideTimeout.current !== null) clearTimeout(hideTimeout.current);
-        setShowPicker(true);
+    const handleOpenReactionContextMenu = (e: MouseEvent<HTMLElement>) => {
+        if (readonly || isGuest) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setShowLikesPreview(false);
+        setHoveredStickerId(null);
+
+        const pickerW = 244;
+        const pickerH = 254;
+        const x = Math.min(e.clientX, window.innerWidth - pickerW - 8);
+        const y = Math.min(e.clientY, window.innerHeight - pickerH - 8);
+        setContextPickerPos({ x: Math.max(8, x), y: Math.max(8, y) });
     };
 
-    const handleMouseLeave = () => {
-        if (readonly) return;
-        hideTimeout.current = setTimeout(() => setShowPicker(false), 300);
+    const handleLikeMouseEnter = () => {
+        if (!canViewLists) return;
+        if (likesLeaveTimer.current) clearTimeout(likesLeaveTimer.current);
+        if (likesCount <= 0) return;
+
+        likesHoverTimer.current = setTimeout(() => {
+            setShowLikesPreview(true);
+            const cached = likesCacheRef.current;
+            if (cached && Date.now() - cached.ts < 15000) {
+                setLikesPreviewUsers(cached.users);
+                return;
+            }
+            setLikesPreviewLoading(true);
+            PostService.getPostLikers(postId, 1, 6)
+                .then((res) => {
+                    const users = res?.users || [];
+                    likesCacheRef.current = { ts: Date.now(), users };
+                    setLikesPreviewUsers(users);
+                })
+                .finally(() => setLikesPreviewLoading(false));
+        }, 250);
+    };
+
+    const handleLikeMouseLeave = () => {
+        if (likesHoverTimer.current) clearTimeout(likesHoverTimer.current);
+        likesLeaveTimer.current = setTimeout(() => setShowLikesPreview(false), 220);
+    };
+
+    const handleReactionMouseEnter = (stickerId: number | string) => {
+        if (!canViewLists) return;
+        if (reactionLeaveTimer.current) clearTimeout(reactionLeaveTimer.current);
+        reactionHoverTimer.current = setTimeout(() => {
+            setHoveredStickerId(stickerId);
+            const cached = reactorsCacheRef.current;
+            if (cached && Date.now() - cached.ts < 15000) {
+                setReactorsPreviewMap(cached.map);
+                return;
+            }
+            setReactorsPreviewLoading(true);
+            PostService.getPostReactors(postId)
+                .then((res) => {
+                    const raw = res?.reactors || {};
+                    const normalized: Record<string, PostInteractionUser[]> = {};
+                    Object.keys(raw).forEach((k) => {
+                        normalized[String(k)] = raw[k];
+                    });
+                    reactorsCacheRef.current = { ts: Date.now(), map: normalized };
+                    setReactorsPreviewMap(normalized);
+                })
+                .finally(() => setReactorsPreviewLoading(false));
+        }, 250);
+    };
+
+    const handleReactionMouseLeave = () => {
+        if (reactionHoverTimer.current) clearTimeout(reactionHoverTimer.current);
+        reactionLeaveTimer.current = setTimeout(() => setHoveredStickerId(null), 220);
     };
 
     const actionBtnClass = `flex items-center gap-[6px] bg-transparent border-none p-0 text-[11px] font-bold no-underline transition-opacity outline-none ${
@@ -234,6 +345,7 @@ export default function PostFooter({
 
     return (
         <div
+            onContextMenu={handleOpenReactionContextMenu}
             className={`flex flex-col pb-[10px] px-[15px] pl-[60px] mt-0 max-md:px-[10px] ${
                 className || ''
             }`}
@@ -243,35 +355,95 @@ export default function PostFooter({
                     id={`post-reactions-${postId}`}
                     className="flex flex-wrap items-center gap-[4px] pt-[10px] m-0 p-0"
                 >
-                    {reactions.map((r) => (
-                        <button
-                            key={r.id}
-                            type="button"
-                            data-sticker-id={r.id}
-                            className={`inline-flex items-center gap-[4px] px-[8px] h-[23px] border text-[11px] font-bold transition-colors outline-none select-none ${
-                                r.me
-                                    ? 'bg-[var(--theme-btn-primary-bg)] border-[var(--theme-btn-primary-border)] text-[var(--theme-btn-primary-text)] hover:bg-[var(--theme-btn-primary-hover-bg)]'
-                                    : 'bg-[var(--theme-btn-secondary-bg)] border-[var(--theme-btn-secondary-border)] text-[var(--theme-btn-secondary-text)] hover:bg-[var(--theme-btn-secondary-hover-bg)]'
-                            } ${readonly ? 'cursor-default' : 'cursor-pointer'}`}
-                            onClick={(e) => {
-                                if (!readonly) {
-                                    onToggleReaction?.(r.id, e);
-                                }
-                            }}
-                            disabled={readonly}
-                        >
-                            <img src={r.url} alt="" className="w-[14px] h-[14px] object-contain" />
-                            <span>{r.count}</span>
-                        </button>
-                    ))}
+                    {reactions.map((r) => {
+                        const isHovered = canViewLists && String(hoveredStickerId) === String(r.id);
+                        const previewUsers = (reactorsPreviewMap[String(r.id)] || []).slice(0, 6);
+
+                        return (
+                            <div
+                                key={r.id}
+                                className="relative inline-flex"
+                                onMouseEnter={() => handleReactionMouseEnter(r.id)}
+                                onMouseLeave={handleReactionMouseLeave}
+                            >
+                                <button
+                                    type="button"
+                                    data-sticker-id={r.id}
+                                    className={`inline-flex items-center gap-[4px] px-[8px] h-[23px] border text-[11px] font-bold transition-colors outline-none select-none ${
+                                        r.me
+                                            ? 'bg-[var(--theme-btn-primary-bg)] border-[var(--theme-btn-primary-border)] text-[var(--theme-btn-primary-text)] hover:bg-[var(--theme-btn-primary-hover-bg)]'
+                                            : 'bg-[var(--theme-btn-secondary-bg)] border-[var(--theme-btn-secondary-border)] text-[var(--theme-btn-secondary-text)] hover:bg-[var(--theme-btn-secondary-hover-bg)]'
+                                    } ${readonly ? 'cursor-default' : 'cursor-pointer'}`}
+                                    onClick={(e) => {
+                                        if (!readonly) {
+                                            onToggleReaction?.(r.id, e);
+                                        }
+                                    }}
+                                    disabled={readonly}
+                                >
+                                    <img src={r.url} alt="" className="w-[14px] h-[14px] object-contain" />
+                                    <span>{r.count}</span>
+                                </button>
+
+                                {isHovered && (
+                                    <div
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="absolute bottom-full left-0 mb-[6px] w-[210px] bg-bg-box border border-border shadow-[0_4px_15px_rgba(0,0,0,0.25)] z-[500] font-tahoma text-[11px]"
+                                    >
+                                        <div className="flex items-center gap-[6px] px-[8px] py-[5px] bg-bg-page border-b border-border font-bold">
+                                            <img src={r.url} alt="" className="w-[16px] h-[16px] object-contain" />
+                                            <span>{r.count}</span>
+                                        </div>
+
+                                        <div className="p-[6px] flex flex-col gap-[4px]">
+                                            {reactorsPreviewLoading && previewUsers.length === 0 ? (
+                                                <span className="text-text-muted italic">{t('common.loading')}</span>
+                                            ) : (
+                                                previewUsers.map((u) => (
+                                                    <Link
+                                                        key={u.username}
+                                                        to={`/${u.username}`}
+                                                        className="flex items-center gap-[6px] no-underline text-text-main hover:text-theme-link truncate"
+                                                    >
+                                                        <Avatar
+                                                            user={u}
+                                                            className="w-[18px] h-[18px] border border-border object-cover shrink-0"
+                                                        />
+                                                        <span className="truncate font-bold">
+                                                            {u.first_name || u.username} {u.last_name || ''}
+                                                        </span>
+                                                    </Link>
+                                                ))
+                                            )}
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setHoveredStickerId(null);
+                                                setModalState({
+                                                    isOpen: true,
+                                                    mode: 'reactions',
+                                                    stickerId: r.id,
+                                                });
+                                            }}
+                                            className="w-full py-[5px] px-[8px] bg-bg-page border-t border-border text-theme-link font-bold text-[10px] text-center cursor-pointer hover:underline border-x-0 border-b-0"
+                                        >
+                                            {t('post.see_more')}
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
                 </div>
             )}
 
             <div className="flex gap-[15px] items-center pt-[10px] flex-wrap relative w-full">
                 <div
                     className="relative flex items-center"
-                    onMouseEnter={handleMouseEnter}
-                    onMouseLeave={handleMouseLeave}
+                    onMouseEnter={handleLikeMouseEnter}
+                    onMouseLeave={handleLikeMouseLeave}
                 >
                     <button
                         type="button"
@@ -287,15 +459,47 @@ export default function PostFooter({
                         {likesCount}
                     </button>
 
-                    {showPicker && !readonly && (
-                        <div className="absolute top-[50%] left-[calc(100%+10px)] -translate-y-1/2 z-[9999]">
-                            <StickerPicker
-                                compact={true}
-                                onSelect={(sticker: ReactionStickerPayload) => {
-                                    setShowPicker(false);
-                                    onToggleReaction?.(sticker);
+                    {canViewLists && showLikesPreview && likesCount > 0 && (
+                        <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute bottom-full left-0 mb-[6px] w-[210px] bg-bg-box border border-border shadow-[0_4px_15px_rgba(0,0,0,0.25)] z-[500] font-tahoma text-[11px]"
+                        >
+                            <div className="px-[8px] py-[4px] bg-bg-page border-b border-border font-bold text-text-muted text-[10px]">
+                                {t('post.liked_by_title')} ({likesCount})
+                            </div>
+
+                            <div className="p-[6px] flex flex-col gap-[4px]">
+                                {likesPreviewLoading && likesPreviewUsers.length === 0 ? (
+                                    <span className="text-text-muted italic">{t('common.loading')}</span>
+                                ) : (
+                                    likesPreviewUsers.slice(0, 6).map((u) => (
+                                        <Link
+                                            key={u.username}
+                                            to={`/${u.username}`}
+                                            className="flex items-center gap-[6px] no-underline text-text-main hover:text-theme-link truncate"
+                                        >
+                                            <Avatar
+                                                user={u}
+                                                className="w-[18px] h-[18px] border border-border object-cover shrink-0"
+                                            />
+                                            <span className="truncate font-bold">
+                                                {u.first_name || u.username} {u.last_name || ''}
+                                            </span>
+                                        </Link>
+                                    ))
+                                )}
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowLikesPreview(false);
+                                    setModalState({ isOpen: true, mode: 'likes', stickerId: null });
                                 }}
-                            />
+                                className="w-full py-[5px] px-[8px] bg-bg-page border-t border-border text-theme-link font-bold text-[10px] text-center cursor-pointer hover:underline border-x-0 border-b-0"
+                            >
+                                {t('post.see_more')}
+                            </button>
                         </div>
                     )}
                 </div>
@@ -377,6 +581,34 @@ export default function PostFooter({
             )}
 
             <PostAttachmentsDebugList attachments={attachments} />
+
+            {canViewLists && contextPickerPos && !readonly && (
+                <div
+                    onMouseDown={(e) => e.stopPropagation()}
+                    style={{ left: contextPickerPos.x, top: contextPickerPos.y }}
+                    className="fixed z-[9999]"
+                >
+                    <StickerPicker
+                        compact={true}
+                        onSelect={(sticker: ReactionStickerPayload) => {
+                            setContextPickerPos(null);
+                            onToggleReaction?.(sticker);
+                        }}
+                    />
+                </div>
+            )}
+
+            {canViewLists && (
+                <PostReactionsModal
+                    isOpen={modalState.isOpen}
+                    onClose={() => setModalState((prev) => ({ ...prev, isOpen: false }))}
+                    postId={postId}
+                    mode={modalState.mode}
+                    totalLikes={likesCount}
+                    reactions={reactions}
+                    initialStickerId={modalState.stickerId}
+                />
+            )}
         </div>
     );
 }

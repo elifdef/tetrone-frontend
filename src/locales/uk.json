@@ -1435,6 +1435,10 @@
     "hide_stats": "Сховати графік"
   },
   "post": {
+    "liked_by_title": "Вподобали",
+    "reactions_title": "Реакції",
+    "see_more": "Побачити ще",
+    "no_likes_yet": "Ще ніхто не вподобав",
     "repost_to_wall": "Репостнути на стіну",
     "processing_media": "Конвертація файла...",
     "uploading_media": "Завантаження файла...",

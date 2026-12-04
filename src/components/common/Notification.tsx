@@ -8,7 +8,7 @@ import ShieldIcon from '../../assets/shield.svg?react';
 import Avatar from '../ui/Avatar';
 import RichText from './RichText';
 import { audioManager } from '../../utils/audioManager';
-import { getPlainText } from '@features/chat/components/utils/messageParser';
+import { hasRichContent, parseRichText } from '@features/chat/components/utils/messageParser';
 import type { NotificationActor, NotificationPayload, NotificationTarget } from '@/types/notification';
 import type { TipTapDoc } from '@/types/tiptap';
 
@@ -169,7 +169,7 @@ export default function Notification({ notification, onClose }: NotificationProp
         }
     }
 
-    const chatPlainText = isChatMessage && chatMsg?.text ? getPlainText(chatMsg.text) : '';
+    const hasChatText = isChatMessage && hasRichContent(chatMsg?.text);
 
     const {
         actionText,
@@ -231,14 +231,20 @@ export default function Notification({ notification, onClose }: NotificationProp
                                 <div className="font-bold text-theme-link truncate mb-[2px]">
                                     {senderName}
                                 </div>
-                                <div className="text-[11px] truncate flex items-center gap-[4px] flex-wrap">
+                                <div className="text-[11px] flex items-center gap-[4px] flex-wrap min-w-0">
                                     {chatBadges.map((b) => (
                                         <span key={b.key} className="text-theme-link font-bold shrink-0">
                                             [{b.label}]
                                         </span>
                                     ))}
-                                    {chatPlainText && (
-                                        <span className="text-text-muted truncate">{chatPlainText}</span>
+                                    {hasChatText && (
+                                        <div className="text-text-muted truncate min-w-0 flex-1">
+                                            <RichText
+                                                text={parseRichText(chatMsg?.text)}
+                                                className="post-text text-[11px] m-0 [&_p]:inline [&_p]:m-0"
+                                                limit={120}
+                                            />
+                                        </div>
                                     )}
                                 </div>
                             </>

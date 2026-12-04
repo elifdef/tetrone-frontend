@@ -45,6 +45,9 @@ export const useNotificationConfig = () => {
         }
 
         const getTargetName = (): string => {
+            if (payload.space_name) {
+                return `${t('notifications.space_post_accusative')} «${payload.space_name}»`;
+            }
             const map: Record<string, string> = {
                 video: t('notifications.your_video'),
                 image: t('notifications.your_photo'),
@@ -101,11 +104,6 @@ export const useNotificationConfig = () => {
                 linkUrl: `/post/${target.target_id}`,
                 isReaction: true,
             }),
-            new_comment: () => ({
-                actionText: phrase.commented || '',
-                linkText: getTargetName(),
-                linkUrl: `/post/${target.target_id}?comment=${target.sub_target_id}`,
-            }),
             mention_post: () => ({
                 actionText: phrase.mentioned || '',
                 linkText: t('notifications.in_post'),
@@ -124,7 +122,7 @@ export const useNotificationConfig = () => {
             }),
             friend_request_accepted: () => ({
                 actionText: phrase.accepted_friend || '',
-                linkUrl: `/${target.target_id}`,
+                linkUrl: `/${safeActor.username || target.target_id}`,
                 snippetText: null,
                 mediaPreview: null,
             }),
@@ -242,6 +240,16 @@ export const useNotificationConfig = () => {
                 linkUrl: payload.space_username ? `/${payload.space_username}` : null,
                 snippetText: null,
                 mediaPreview: null,
+            }),
+            new_comment: () => ({
+                actionText: phrase.commented || '',
+                linkText: getTargetName(),
+                linkUrl: `/post/${target.target_id}?comment=${target.sub_target_id}`,
+            }),
+            comment_reply: () => ({
+                actionText: phrase.replied || '',
+                linkText: t('notifications.to_your_comment'),
+                linkUrl: `/post/${target.target_id}?comment=${target.sub_target_id}`,
             }),
         };
 

@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useContext, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     NotificationContext,
     type IncomingMessageEvent,
     type NotificationItem,
 } from './notification-context';
+import { ChatContext } from './chat-context';
 import { useAuth } from './auth-context';
 import { useSocket } from './socket-context';
 import fetchClient from '@/api/client';
@@ -14,6 +15,7 @@ import Notification, {
 } from '@/components/common/Notification';
 import NotificationService from '@/services/notification.service';
 import { audioManager } from '@/utils/audioManager';
+import { getPlainText } from '@features/chat/components/utils/messageParser';
 import type { ChatMessageItem } from '@/types/chat';
 
 interface NotificationProviderProps {
@@ -55,6 +57,9 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
     const [unreadCount, setUnreadCount] = useState(0);
     const [activeToasts, setActiveToasts] = useState<ToastWithKey[]>([]);
     const [incomingMessage, setIncomingMessage] = useState<IncomingMessageEvent | null>(null);
+
+    const chatCtx = useContext(ChatContext);
+    const chats = chatCtx?.chats;
 
     useEffect(() => {
         if (!user) {
@@ -122,6 +127,11 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
                 return;
             }
 
+            const targetChat = chats?.find((c) => c.slug === data.slug);
+            if (targetChat?.muted_until && new Date(targetChat.muted_until).getTime() > Date.now()) {
+                return;
+            }
+
             const currentParams = new URLSearchParams(window.location.search);
             const activeSlugInUrl =
                 currentParams.get('dm') ||
@@ -138,6 +148,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
                 }
 
                 const toastId = Date.now();
+                const groupTitle = targetChat ? getPlainText(targetChat.title) : '';
                 const toastItem: ToastWithKey = {
                     toastId,
                     type: 'new_message',
@@ -146,8 +157,8 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
                         msg.author_type === 'group'
                             ? {
                                   username: data.slug,
-                                  first_name: t('chat.badges.group_author'),
-                                  avatar: null,
+                                  first_name: groupTitle || t('chat.badges.group_author'),
+                                  avatar: targetChat?.avatar ?? null,
                               }
                             : msg.author || undefined,
                     message: {
@@ -176,7 +187,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
             socket.off('message_deleted', handleMessageDeleted);
             socket.off('chat.message.sent', handleChatMessageSent);
         };
-    }, [socket, user, t]);
+    }, [socket, user, chats, t]);
 
     const markAsRead = useCallback(async (id: number | string) => {
         const res = await NotificationService.read(id);

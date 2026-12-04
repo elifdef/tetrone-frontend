@@ -234,3 +234,17 @@ export interface RepostModalProps {
     post: PostEntity | null;
     onRepostSuccess?: (createdPost?: SpacePost) => void;
 }
+
+export interface PostInteractionUser {
+    id?: number | string;
+    username: string;
+    first_name?: string | null;
+    last_name?: string | null;
+    avatar?: string | null;
+    is_friend?: boolean;
+    is_me?: boolean;
+    personalization?: {
+        username_color?: string | null;
+        [key: string]: unknown;
+    } | null;
+}

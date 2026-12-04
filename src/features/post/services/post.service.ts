@@ -8,6 +8,7 @@ import type {
     PostReactionItem,
     PollOption,
     PollVoter,
+    PostInteractionUser
 } from '@features/post/types/post';
 
 export type { PostUploadFile, CreatePostPayload, UpdatePostPayload };
@@ -222,6 +223,27 @@ class PostService {
     getPollStats(postId: number | string) {
         return fetchClient<PollStatsResponse>(`/posts/${postId}/poll/stats`);
     }
+
+    getPostLikers(postId: number | string, page = 1, perPage = 30) {
+    return fetchClient<{
+        code?: string;
+        users?: PostInteractionUser[];
+        meta?: {
+            current_page: number;
+            last_page: number;
+            per_page: number;
+            total: number;
+        };
+    }>(`/posts/${postId}/likes?page=${page}&per_page=${perPage}`);
+}
+
+getPostReactors(postId: number | string, stickerId?: number | string) {
+    const query = stickerId !== undefined ? `?sticker_id=${stickerId}` : '';
+    return fetchClient<{
+        code?: string;
+        reactors?: Record<string | number, PostInteractionUser[]>;
+    }>(`/posts/${postId}/reactions/users${query}`);
+}
 }
 
 export default new PostService();
