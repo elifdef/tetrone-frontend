@@ -1,4 +1,4 @@
-import { memo, useState, useRef, type MouseEvent } from 'react';
+import { memo, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useDateFormatter } from '@hooks/useDateFormatter';
@@ -123,14 +123,10 @@ const PostHeader = <TPost extends PostHeaderPost = PostHeaderPost>({
     const dangerItemClass =
         'w-full text-left px-[8px] py-[6px] flex items-center gap-[6px] text-theme-error hover:bg-[rgba(255,51,71,0.1)] hover:text-theme-error hover:underline cursor-pointer border-none bg-transparent outline-none text-[11px] font-normal transition-none';
 
-    const handleLinkClick = (e: MouseEvent<HTMLAnchorElement>) => {
-        if (readonly && !isAdmin) e.preventDefault();
-    };
-
     return (
         <div className="flex flex-col pt-[5px]">
             <div className="border-t border-border pt-[5px] flex items-start max-md:px-[10px] max-md:items-center">
-                <Link to={authorLink} className="shrink-0 mr-[10px]" onClick={handleLinkClick}>
+                <Link to={authorLink} className="shrink-0 mr-[10px]">
                     <Avatar user={author} className="w-[50px] h-[50px] object-cover block" />
                 </Link>
 
@@ -140,7 +136,6 @@ const PostHeader = <TPost extends PostHeaderPost = PostHeaderPost>({
                             <Link
                                 to={authorLink}
                                 className="font-bold text-[12px] no-underline hover:underline text-theme-link"
-                                onClick={handleLinkClick}
                             >
                                 {author.name}
                             </Link>
@@ -148,7 +143,6 @@ const PostHeader = <TPost extends PostHeaderPost = PostHeaderPost>({
                             <Link
                                 to={authorLink}
                                 className="no-underline hover:underline text-theme-link"
-                                onClick={handleLinkClick}
                             >
                                 <UserDisplayName
                                     user={author}
@@ -169,7 +163,6 @@ const PostHeader = <TPost extends PostHeaderPost = PostHeaderPost>({
                                     <Link
                                         to={`/${target.username}`}
                                         className="text-theme-link font-bold text-[12px] no-underline hover:underline"
-                                        onClick={handleLinkClick}
                                     >
                                         {target.name}
                                     </Link>
@@ -177,7 +170,6 @@ const PostHeader = <TPost extends PostHeaderPost = PostHeaderPost>({
                                     <Link
                                         to={`/${target.username}`}
                                         className="no-underline hover:underline text-theme-link"
-                                        onClick={handleLinkClick}
                                     >
                                         <UserDisplayName
                                             user={target}
@@ -194,7 +186,6 @@ const PostHeader = <TPost extends PostHeaderPost = PostHeaderPost>({
                         <Link
                             to={`/post/${post.id}`}
                             className="text-text-muted hover:underline no-underline"
-                            onClick={handleLinkClick}
                         >
                             {formatDate(post.created_at)}
                         </Link>
@@ -206,7 +197,6 @@ const PostHeader = <TPost extends PostHeaderPost = PostHeaderPost>({
                                 <Link
                                     to={`/${post.creator.username}`}
                                     className="text-text-muted hover:text-theme-link hover:underline no-underline"
-                                    onClick={handleLinkClick}
                                 >
                                     <UserDisplayName
                                         user={post.creator}
