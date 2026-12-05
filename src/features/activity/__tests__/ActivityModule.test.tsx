@@ -1,15 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import ActivityPage from '@/pages/ActivityPage';
-import ActivityService from '@/services/activity.service';
+import ActivityService from '@features/activity/service/activity.service';
 import CommentService from '@/services/comment.service';
 import PostService from '@features/post/services/post.service';
+import { formatScreenTime } from '@features/activity/utils/formatScreenTime';
 import { ModalContext, type ModalContextValue } from '@/app/providers/modal-context';
 import type { ApiErrorResponse, ApiRequestHandle, ApiResponse } from '@/types/api';
 
-const mockT = (key: string) => key;
+const mockT = (key: string, opts?: Record<string, unknown>) => {
+    if (opts && 'count' in opts) {
+        return `${opts.count} ${key}`;
+    }
+    if (opts && 'date' in opts) {
+        return `${key}:${opts.date}`;
+    }
+    return key;
+};
 const mockI18n = { language: 'uk' };
 
 vi.mock('react-i18next', () => ({
@@ -62,6 +71,11 @@ vi.mock('@features/post/components/PostItem', () => ({
         </div>
     ),
 }));
+
+function LocationSpy() {
+    const location = useLocation();
+    return <div data-testid="router-search">{location.search}</div>;
+}
 
 function mockHandle<T extends object>(data: T, isError = false): ApiRequestHandle<T> {
     const response = {
@@ -116,7 +130,15 @@ function renderActivityPage(initialEntry = '/activity', modalOverride?: Partial<
             <ModalContext.Provider value={{ ...defaultModalValue, ...modalOverride }}>
                 <MemoryRouter initialEntries={[initialEntry]}>
                     <Routes>
-                        <Route path="/activity" element={<ActivityPage />} />
+                        <Route
+                            path="/activity"
+                            element={
+                                <>
+                                    <ActivityPage />
+                                    <LocationSpy />
+                                </>
+                            }
+                        />
                     </Routes>
                 </MemoryRouter>
             </ModalContext.Provider>
@@ -133,6 +155,7 @@ describe('Activity Module', () => {
                 code: 'ACTIVITY_COUNTS_RETRIEVED',
                 counts: {
                     likes: 2,
+                    viewed: 3,
                     comments: 1,
                     reposts: 1,
                     voted_polls: 1,
@@ -148,6 +171,14 @@ describe('Activity Module', () => {
                     { id: 'post-2', title: 'Second Liked Post' },
                 ],
                 meta: { current_page: 1, last_page: 1, per_page: 10, total: 2 },
+            })
+        );
+
+        vi.spyOn(ActivityService, 'getViewedPosts').mockReturnValue(
+            mockHandle({
+                code: 'VIEWED_POSTS_RETRIEVED',
+                posts: [{ id: 'viewed-1', title: 'Viewed History Post' }],
+                meta: { current_page: 1, last_page: 1, per_page: 10, total: 1 },
             })
         );
 
@@ -197,8 +228,11 @@ describe('Activity Module', () => {
             mockHandle({
                 code: 'SCREEN_TIME_RETRIEVED',
                 time: {
-                    total_active_seconds: 3725,
-                    history: [{ date: '2026-11-24', seconds: 3725 }],
+                    total_active_seconds: 9500,
+                    history: [
+                        { date: '2026-11-24', seconds: 3725 },
+                        { date: '2026-11-23', seconds: 5775 },
+                    ],
                 },
             })
         );
@@ -217,6 +251,56 @@ describe('Activity Module', () => {
             expect(screen.queryByText('First Liked Post')).not.toBeInTheDocument();
         });
         expect(screen.getAllByText('(1)').length).toBeGreaterThan(0);
+    });
+
+    it('renders viewed posts tab', async () => {
+        renderActivityPage('/activity?tab=viewed');
+
+        expect(await screen.findByText('Viewed History Post')).toBeInTheDocument();
+        expect(ActivityService.getViewedPosts).toHaveBeenCalledWith(1, null, expect.any(String));
+    });
+
+    it('redirects from stats date click to likes tab with date in URL and preserves date across tabs', async () => {
+        renderActivityPage('/activity?tab=stats');
+
+        const dateButton = await screen.findByText('2026-11-24');
+        fireEvent.click(dateButton);
+
+        await waitFor(() => {
+            expect(screen.getByTestId('router-search')).toHaveTextContent(
+                '?tab=likes&date=2026-11-24'
+            );
+        });
+        expect(ActivityService.getLikedPosts).toHaveBeenLastCalledWith(
+            1,
+            '2026-11-24',
+            expect.any(String)
+        );
+
+        fireEvent.click(screen.getByText('common.viewed'));
+        await waitFor(() => {
+            expect(screen.getByTestId('router-search')).toHaveTextContent(
+                '?tab=viewed&date=2026-11-24'
+            );
+        });
+        expect(ActivityService.getViewedPosts).toHaveBeenLastCalledWith(
+            1,
+            '2026-11-24',
+            expect.any(String)
+        );
+
+        fireEvent.click(screen.getByText('activity.stats.title'));
+        await waitFor(() => {
+            expect(screen.getByTestId('router-search')).toHaveTextContent(
+                '?tab=stats&date=2026-11-24'
+            );
+        });
+        expect(screen.getByText('activity.stats.date_time:2026-11-24')).toBeInTheDocument();
+        expect(
+            screen.getAllByText(
+                '1 common.hours_short 2 common.minutes_short 5 common.seconds_short'
+            )
+        ).toHaveLength(2);
     });
 
     it('deletes a comment using comment.id on the comments tab', async () => {
@@ -254,17 +338,12 @@ describe('Activity Module', () => {
         });
     });
 
-    it('switches to screen-time tab and renders formatted duration & history', async () => {
-        renderActivityPage();
-
-        await screen.findByText('First Liked Post');
-        fireEvent.click(screen.getByText('activity.stats.title'));
-
-        expect(
-            await screen.findAllByText(
-                '1 common.hours_short 2 common.minutes_short 5 common.seconds_short'
-            )
-        ).toHaveLength(2);
-        expect(screen.getByText('2026-11-24')).toBeInTheDocument();
+    it('formats durations spanning days and years', () => {
+        expect(formatScreenTime(172800 + 3600 + 120 + 5, mockT as never)).toBe(
+            '2 entities.day 1 common.hours_short 2 common.minutes_short 5 common.seconds_short'
+        );
+        expect(formatScreenTime(31536000 + 86400 * 3, mockT as never)).toBe(
+            '1 entities.year 3 entities.day 0 common.hours_short 0 common.minutes_short 0 common.seconds_short'
+        );
     });
 });

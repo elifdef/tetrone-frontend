@@ -123,6 +123,8 @@
     "share_to_chat": "Відправити у чат"
   },
   "activity": {
+    "filter_by_date": "Фільтр за датою: {{date}}",
+    "clear_date": "Скинути дату",
     "comments": {
       "empty": "Ви ще не залишили жодного коментаря.",
       "of_user": "користувача",
@@ -135,9 +137,12 @@
       "empty": "Ви ще не репостнули жодного поста."
     },
     "stats": {
+      "date_description": "Час, який ви провели активно користуючись сайтом у цей день.",
+      "date_time": "Екранний час за {{date}}",
       "description": "Це час, який ви провели активно користуючись сайтом.",
       "empty": "Немає даних для відображення",
       "history": "Історія за днями",
+      "show_all_time": "Показати за весь час",
       "title": "Статистика",
       "total_time": "Загальний екранний час"
     }
@@ -656,7 +661,8 @@
     "VOTE_RECORDED": "Голос зараховано",
     "VOTERS_RETRIEVED": "Отримано виборців",
     "WARNING_ISSUED": "Попередження видано",
-    "WARNINGS_RETRIEVED": "Отримано попередження"
+    "WARNINGS_RETRIEVED": "Отримано попередження",
+    "VIEWED_POSTS_RETRIEVED": "Отримано переглянуті пости"
   },  
   "audio": {
     "error_loading": "Помилка завантаження аудіо",
@@ -827,7 +833,8 @@
     "you": "Ви: ",
     "updated": "Оновлено",
     "pin": "Закріпити",
-    "unpin": "Відкріпити"
+    "unpin": "Відкріпити",
+    "viewed": "Переглянуті"
   },
   "cookie": {
     "variants": [
@@ -1112,7 +1119,13 @@
     "videos": "Нема відео",
     "wall": "На стіні ще немає постів.",
     "no_scheduled_posts": "Немає відкладених постів",
-    "inbox": "Список розмов порожній"
+    "inbox": "Список розмов порожній",
+    "comments_date": "За {{date}} коментарів немає.",
+    "likes_date": "За {{date}} вподобаних постів немає.",
+    "polls_voted_date": "За {{date}} голосувань в опитуваннях немає.",
+    "reposts_date": "За {{date}} репостів немає.",
+    "viewed_posts": "Ви ще не переглянули жодного поста.",
+    "viewed_posts_date": "За {{date}} переглянутих постів немає."
   },
   "entities": {
     "comment_few": "{{count}} коментарі",
@@ -1153,7 +1166,13 @@
     "video_one": "{{count}} відео",
     "vote_few": "{{count}} голоси",
     "vote_many": "{{count}} голосів",
-    "vote_one": "{{count}} голос"
+    "vote_one": "{{count}} голос",
+    "day_few": "{{count}} дні",
+    "day_many": "{{count}} днів",
+    "day_one": "{{count}} день",
+    "year_few": "{{count}} роки",
+    "year_many": "{{count}} років",
+    "year_one": "{{count}} рік"
   },
   "verbs": {
     "wrote_male": "Написав",

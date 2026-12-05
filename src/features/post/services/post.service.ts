@@ -22,6 +22,7 @@ export interface PostMutationResponse {
 export interface UserPostsResponse {
     code?: string;
     posts?: PostEntity[];
+    view_token?: string | null;
     meta?: {
         current_page: number;
         last_page: number;
@@ -225,25 +226,25 @@ class PostService {
     }
 
     getPostLikers(postId: number | string, page = 1, perPage = 30) {
-    return fetchClient<{
-        code?: string;
-        users?: PostInteractionUser[];
-        meta?: {
-            current_page: number;
-            last_page: number;
-            per_page: number;
-            total: number;
-        };
-    }>(`/posts/${postId}/likes?page=${page}&per_page=${perPage}`);
-}
+        return fetchClient<{
+            code?: string;
+            users?: PostInteractionUser[];
+            meta?: {
+                current_page: number;
+                last_page: number;
+                per_page: number;
+                total: number;
+            };
+        }>(`/posts/${postId}/likes?page=${page}&per_page=${perPage}`);
+    }
 
-getPostReactors(postId: number | string, stickerId?: number | string) {
-    const query = stickerId !== undefined ? `?sticker_id=${stickerId}` : '';
-    return fetchClient<{
-        code?: string;
-        reactors?: Record<string | number, PostInteractionUser[]>;
-    }>(`/posts/${postId}/reactions/users${query}`);
-}
+    getPostReactors(postId: number | string, stickerId?: number | string) {
+        const query = stickerId !== undefined ? `?sticker_id=${stickerId}` : '';
+        return fetchClient<{
+            code?: string;
+            reactors?: Record<string | number, PostInteractionUser[]>;
+        }>(`/posts/${postId}/reactions/users${query}`);
+    }
 }
 
 export default new PostService();

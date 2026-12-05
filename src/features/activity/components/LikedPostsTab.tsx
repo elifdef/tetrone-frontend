@@ -1,18 +1,24 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import ActivityService from '@/services/activity.service';
+import ActivityService from '@features/activity/service/activity.service';
 import PostItem from '@features/post/components/PostItem';
 import InfiniteScrollList from '@/components/common/InfiniteScrollList';
 import type { SpacePost } from '@/types/space';
 
 export interface LikedPostsTabProps {
+    selectedDate?: string | null;
+    timeZone: string;
     onCountUpdate?: (delta: number) => void;
 }
 
-export default function LikedPostsTab({ onCountUpdate }: LikedPostsTabProps) {
+export default function LikedPostsTab({
+    selectedDate,
+    timeZone,
+    onCountUpdate,
+}: LikedPostsTabProps) {
     const { t } = useTranslation();
     const [posts, setPosts] = useState<SpacePost[]>([]);
-    const [request, setRequest] = useState({ page: 1, reloadKey: 0 });
+    const [request, setRequest] = useState({ page: 1, reloadKey: 0, date: selectedDate ?? null });
     const [hasMore, setHasMore] = useState(true);
 
     const [isLoadingInitial, setIsLoadingInitial] = useState(true);
@@ -20,9 +26,18 @@ export default function LikedPostsTab({ onCountUpdate }: LikedPostsTabProps) {
     const [error, setError] = useState(false);
 
     useEffect(() => {
+        setPosts([]);
+        setError(false);
+        setHasMore(true);
+        setIsLoadingInitial(true);
+        setIsLoadingMore(false);
+        setRequest({ page: 1, reloadKey: 0, date: selectedDate ?? null });
+    }, [selectedDate]);
+
+    useEffect(() => {
         let cancelled = false;
 
-        ActivityService.getLikedPosts(request.page)
+        ActivityService.getLikedPosts(request.page, request.date, timeZone)
             .onSuccess((res) => {
                 if (cancelled) return;
                 const items = Array.isArray(res.posts) ? res.posts : [];
@@ -52,7 +67,7 @@ export default function LikedPostsTab({ onCountUpdate }: LikedPostsTabProps) {
         return () => {
             cancelled = true;
         };
-    }, [request]);
+    }, [request, timeZone]);
 
     const loadMore = useCallback(() => {
         if (!isLoadingInitial && !isLoadingMore && hasMore && !error) {
@@ -90,7 +105,9 @@ export default function LikedPostsTab({ onCountUpdate }: LikedPostsTabProps) {
             className="flex flex-col gap-[10px]"
             emptyState={
                 <div className="bg-bg-box border border-border p-[20px] text-center text-text-muted text-[11px] italic rounded-[2px]">
-                    {t('empty.likes')}
+                    {selectedDate
+                        ? t('empty.likes_date', { date: selectedDate })
+                        : t('empty.likes')}
                 </div>
             }
         >

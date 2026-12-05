@@ -1,51 +1,29 @@
 import { useEffect } from 'react';
-import ActivityService from '@/services/activity.service';
+import { useSocket } from '@/app/providers/socket-context';
 import type { UserData } from '@/types/user';
 
-const STORAGE_KEY = 'tetrone_pending_time';
-const MAX_PENDING_SECONDS = 120;
-
 export const useScreenTime = (currentUser: UserData | null | undefined): void => {
+    const { socket } = useSocket();
+
     useEffect(() => {
-        if (!currentUser) return;
+        if (!currentUser || !socket) return;
 
-        const tickInterval = setInterval(() => {
-            if (document.visibilityState === 'visible') {
-                let current = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
-
-                if (Number.isNaN(current) || current < 0) current = 0;
-                if (current > MAX_PENDING_SECONDS) current = MAX_PENDING_SECONDS;
-
-                localStorage.setItem(STORAGE_KEY, String(current + 1));
+        const emitVisibility = () => {
+            if (socket.connected) {
+                socket.emit('activity:visibility', {
+                    visible: document.visibilityState === 'visible',
+                });
             }
-        }, 1000);
+        };
 
-        const syncInterval = setInterval(() => {
-            const pending = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+        emitVisibility();
 
-            if (Number.isNaN(pending) || pending <= 0) {
-                localStorage.setItem(STORAGE_KEY, '0');
-                return;
-            }
-
-            const secsToSend = Math.min(pending, MAX_PENDING_SECONDS);
-
-            void ActivityService.syncScreenTime(secsToSend).then((res) => {
-                if (res && !res.code?.startsWith('ERR_')) {
-                    let currentNow = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
-                    if (Number.isNaN(currentNow)) currentNow = 0;
-
-                    localStorage.setItem(
-                        STORAGE_KEY,
-                        String(Math.max(0, currentNow - secsToSend))
-                    );
-                }
-            });
-        }, 60000);
+        socket.on('connect', emitVisibility);
+        document.addEventListener('visibilitychange', emitVisibility);
 
         return () => {
-            clearInterval(tickInterval);
-            clearInterval(syncInterval);
+            socket.off('connect', emitVisibility);
+            document.removeEventListener('visibilitychange', emitVisibility);
         };
-    }, [currentUser]);
+    }, [currentUser, socket]);
 };

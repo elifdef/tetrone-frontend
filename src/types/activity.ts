@@ -3,10 +3,17 @@ import type { SpacePost } from './space';
 import type { TipTapDoc } from './tiptap';
 import type { UserData, VerificationBadge } from './user';
 
-export type ActivityTabKey = 'likes' | 'comments' | 'reposts' | 'voted-polls' | 'stats';
+export type ActivityTabKey =
+    | 'likes'
+    | 'viewed'
+    | 'comments'
+    | 'reposts'
+    | 'voted-polls'
+    | 'stats';
 
 export interface ActivityCounts {
     likes: number;
+    viewed: number;
     comments: number;
     reposts: number;
     voted_polls: number;

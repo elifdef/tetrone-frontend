@@ -1,12 +1,14 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import ActivityService from '@/services/activity.service';
+import ActivityService from '@features/activity/service/activity.service';
 import LikedPostsTab from '@/features/activity/components/LikedPostsTab';
+import ViewedPostsTab from '@/features/activity/components/ViewedPostsTab';
 import MyCommentsTab from '@/features/activity/components/MyCommentsTab';
 import MyRepostsTab from '@/features/activity/components/MyRepostsTab';
 import ScreenTimeTab from '@/features/activity/components/ScreenTimeTab';
 import VotedPollsTab from '@/features/activity/components/VotedPollsTab';
+import { getUserTimeZone, isValidIsoDate } from '@/features/activity/utils/formatScreenTime';
 import Tabs, { type TabItem } from '@/components/ui/Tabs';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { notifyError } from '@/components/common/Notify';
@@ -14,6 +16,7 @@ import type { ActivityCounts, ActivityTabKey } from '@/types/activity';
 
 const VALID_TABS: readonly ActivityTabKey[] = [
     'likes',
+    'viewed',
     'comments',
     'reposts',
     'voted-polls',
@@ -22,6 +25,7 @@ const VALID_TABS: readonly ActivityTabKey[] = [
 
 const INITIAL_COUNTS: ActivityCounts = {
     likes: 0,
+    viewed: 0,
     comments: 0,
     reposts: 0,
     voted_polls: 0,
@@ -33,9 +37,13 @@ const isActivityTabKey = (value: string | null): value is ActivityTabKey =>
 export default function ActivityPage() {
     const { t } = useTranslation();
     const [searchParams, setSearchParams] = useSearchParams();
+    const userTimeZone = useMemo(() => getUserTimeZone(), []);
 
     const rawTab = searchParams.get('tab');
-    const activeTab: ActivityTabKey = isActivityTabKey(rawTab) ? rawTab : 'likes';
+    const activeTab: ActivityTabKey = isActivityTabKey(rawTab) ? rawTab : 'viewed';
+
+    const rawDate = searchParams.get('date');
+    const selectedDate = isValidIsoDate(rawDate) ? rawDate : null;
 
     const [counts, setCounts] = useState<ActivityCounts>(INITIAL_COUNTS);
 
@@ -44,6 +52,8 @@ export default function ActivityPage() {
         switch (activeTab) {
             case 'likes':
                 return `${baseTitle} | ${t('common.likes')}`;
+            case 'viewed':
+                return `${baseTitle} | ${t('common.viewed')}`;
             case 'comments':
                 return `${baseTitle} | ${t('common.comments')}`;
             case 'reposts':
@@ -58,14 +68,26 @@ export default function ActivityPage() {
     usePageTitle(getPageTitle());
 
     useEffect(() => {
-        ActivityService.getCounts()
+        let cancelled = false;
+
+        ActivityService.getCounts(selectedDate, userTimeZone)
             .onSuccess((res) => {
-                setCounts(res.counts || INITIAL_COUNTS);
+                if (cancelled) return;
+                setCounts({
+                    ...INITIAL_COUNTS,
+                    ...(res.counts || {}),
+                });
             })
             .onError((err) => {
-                notifyError(err.message || t('error.load_failed'));
+                if (!cancelled) {
+                    notifyError(err.message || t('error.load_failed'));
+                }
             });
-    }, [t]);
+
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedDate, userTimeZone, t]);
 
     const updateCount = useCallback((type: keyof ActivityCounts, delta: number) => {
         setCounts((prev) => ({
@@ -75,26 +97,74 @@ export default function ActivityPage() {
     }, []);
 
     const handleTabChange = (newTab: ActivityTabKey) => {
-        setSearchParams({ tab: newTab });
+        const nextParams: Record<string, string> = { tab: newTab };
+        if (selectedDate) {
+            nextParams.date = selectedDate;
+        }
+        setSearchParams(nextParams);
+    };
+
+    const handleSelectDateFromStats = (date: string) => {
+        if (!isValidIsoDate(date)) return;
+        setSearchParams({ tab: 'viewed', date });
+    };
+
+    const handleClearDate = () => {
+        setSearchParams({ tab: activeTab });
     };
 
     const renderContent = () => {
         switch (activeTab) {
+            case 'viewed':
+                return <ViewedPostsTab selectedDate={selectedDate} timeZone={userTimeZone} />;
             case 'comments':
-                return <MyCommentsTab onCountUpdate={(delta) => updateCount('comments', delta)} />;
+                return (
+                    <MyCommentsTab
+                        selectedDate={selectedDate}
+                        timeZone={userTimeZone}
+                        onCountUpdate={(delta) => updateCount('comments', delta)}
+                    />
+                );
             case 'reposts':
-                return <MyRepostsTab onCountUpdate={(delta) => updateCount('reposts', delta)} />;
+                return (
+                    <MyRepostsTab
+                        selectedDate={selectedDate}
+                        timeZone={userTimeZone}
+                        onCountUpdate={(delta) => updateCount('reposts', delta)}
+                    />
+                );
             case 'voted-polls':
-                return <VotedPollsTab />;
+                return <VotedPollsTab selectedDate={selectedDate} timeZone={userTimeZone} />;
             case 'stats':
-                return <ScreenTimeTab />;
+                return (
+                    <ScreenTimeTab
+                        selectedDate={selectedDate}
+                        onSelectDate={handleSelectDateFromStats}
+                        onClearDate={handleClearDate}
+                    />
+                );
             case 'likes':
             default:
-                return <LikedPostsTab onCountUpdate={(delta) => updateCount('likes', delta)} />;
+                return (
+                    <LikedPostsTab
+                        selectedDate={selectedDate}
+                        timeZone={userTimeZone}
+                        onCountUpdate={(delta) => updateCount('likes', delta)}
+                    />
+                );
         }
     };
 
     const tabsList: TabItem<ActivityTabKey>[] = [
+        {
+            id: 'viewed',
+            label: (
+                <span className="flex items-center gap-[4px]">
+                    {t('common.viewed')}{' '}
+                    <span className="font-normal opacity-80">({counts.viewed})</span>
+                </span>
+            ),
+        },
         {
             id: 'likes',
             label: (
@@ -144,6 +214,21 @@ export default function ActivityPage() {
                     <span>{t('common.my_activity')}</span>
                 </div>
             </div>
+
+            {selectedDate && (
+                <div className="bg-bg-box border border-border px-[10px] py-[6px] mb-[10px] rounded-[2px] flex items-center justify-between gap-[8px]">
+                    <span className="font-bold text-theme-link">
+                        {t('activity.filter_by_date', { date: selectedDate })}
+                    </span>
+                    <button
+                        type="button"
+                        onClick={handleClearDate}
+                        className="bg-transparent border-none p-0 text-text-muted hover:text-theme-link text-[11px] underline cursor-pointer"
+                    >
+                        {t('activity.clear_date')}
+                    </button>
+                </div>
+            )}
 
             <Tabs tabs={tabsList} activeTab={activeTab} onChange={handleTabChange} />
 

@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { SocketContext } from './socket-context';
 import { useAuth } from './auth-context';
-import { APP_ENV, WS_URL } from '@/config';
+import { WS_URL } from '@/config';
+import { bindPostViewSocket } from '@features/post/hooks/usePostViewTracker';
 
 interface SocketProviderProps {
     children: ReactNode;
@@ -36,6 +37,8 @@ export const SocketProvider = ({ children }: SocketProviderProps) => {
             transports: ['websocket'],
             path: '/socket.io/',
         });
+
+        bindPostViewSocket(newSocket);
 
         queueMicrotask(() => {
             if (!disposed) {
@@ -87,8 +90,9 @@ export const SocketProvider = ({ children }: SocketProviderProps) => {
 
         document.addEventListener('visibilitychange', handleVisibilityChange);
 
-        return () => {
+       return () => {
             disposed = true;
+            bindPostViewSocket(null);
             document.removeEventListener('visibilitychange', handleVisibilityChange);
             newSocket.disconnect();
         };

@@ -71,6 +71,7 @@ export interface PostFooterProps {
     likesCount?: number;
     commentsCount?: number;
     repostsCount?: number;
+    viewsCount?: number;
     recentComments?: unknown[];
     onToggleReaction?: (
         reactionOrId: number | string | ReactionStickerPayload,
@@ -90,6 +91,31 @@ interface PreviewCommentNodeProps {
     comment: FooterCommentNode;
     formatDate: (date: string | Date | null | undefined) => string;
     depth?: number;
+}
+
+const EyeIcon = () => (
+    <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="block shrink-0"
+    >
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+        <circle cx="12" cy="12" r="3" />
+    </svg>
+);
+
+function formatViewsCount(count: number): string {
+    const safe = Math.max(0, Math.floor(count));
+    if (safe >= 1_000_000) return `${(safe / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+    if (safe >= 10_000) return `${Math.floor(safe / 1_000)}K`;
+    if (safe >= 1_000) return `${(safe / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+    return String(safe);
 }
 
 function PreviewCommentNode({ comment, formatDate, depth = 1 }: PreviewCommentNodeProps) {
@@ -169,6 +195,7 @@ export default function PostFooter({
     likesCount = 0,
     commentsCount = 0,
     repostsCount = 0,
+    viewsCount = 0,
     recentComments = [],
     onToggleReaction,
     reactions = [],
@@ -565,6 +592,14 @@ export default function PostFooter({
                         )}
                     </div>
                 )}
+
+                <div
+                    className="ml-auto flex items-center gap-[4px] text-[11px] text-text-muted select-none"
+                    title={String(viewsCount)}
+                >
+                    <EyeIcon />
+                    <span>{formatViewsCount(viewsCount)}</span>
+                </div>
             </div>
 
             {!readonly && previewTree.length > 0 && (

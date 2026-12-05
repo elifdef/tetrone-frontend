@@ -1,10 +1,11 @@
-import { memo, useState, type MouseEvent } from 'react';
+import { memo, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePostActions } from "../hooks/usePostActions";
-import PostHeader from "./PostHeader";
-import PostContent from "./content/PostContent";
-import PostFooter from "./PostFooter";
-import ReportModal from "@components/modals/ReportModal";
+import { usePostActions } from '../hooks/usePostActions';
+import { usePostViewTracker } from '../hooks/usePostViewTracker';
+import PostHeader from './PostHeader';
+import PostContent from './content/PostContent';
+import PostFooter from './PostFooter';
+import ReportModal from '@components/modals/ReportModal';
 import { notifyError } from '@common/Notify';
 import { triggerStickerConfetti } from '@utils/confetti';
 import { PinIcon } from '@ui/Icons';
@@ -25,13 +26,15 @@ const PostItem = ({
     onRepostSuccess,
     isInner = false,
     readonly = false,
-    depth = 1,
+    depth = 0,
     isAdmin = false,
     onPublishNow,
     onPinToggle,
     isFeed = false,
+    viewToken,
 }: PostItemProps) => {
     const { t } = useTranslation();
+    const containerRef = useRef<HTMLDivElement | null>(null);
 
     const {
         postData,
@@ -48,6 +51,13 @@ const PostItem = ({
 
     const isScheduled = postData.is_published === false;
     const showPinnedHighlight = Boolean(postData.is_pinned) && !isInner && !isFeed && !isScheduled;
+
+    usePostViewTracker(
+        containerRef,
+        postData.id,
+        viewToken ?? postData.view_token,
+        !isInner && !isScheduled
+    );
 
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
@@ -142,7 +152,7 @@ const PostItem = ({
         : '';
 
     return (
-        <div className={`${baseClasses} ${scheduledClasses} ${pinnedClasses}`}>
+        <div ref={containerRef} className={`${baseClasses} ${scheduledClasses} ${pinnedClasses}`}>
             {showPinnedHighlight && (
                 <div className="flex items-center gap-[6px] text-theme-link text-[10px] font-bold uppercase tracking-wider mb-[10px]">
                     <PinIcon width={12} height={12} /> {t('post.pinned')}
@@ -215,6 +225,7 @@ const PostItem = ({
                     likesCount={postData.likes_count}
                     commentsCount={postData.comments_count}
                     repostsCount={postData.reposts_count}
+                    viewsCount={postData.views_count}
                     recentComments={postData.recent_comments}
                     onToggleReaction={handleToggleReaction}
                     reactions={postData.reactions}
@@ -268,5 +279,8 @@ export default memo(PostItem, (prevProps, nextProps) => {
     if (prevProps.post.recent_comments !== nextProps.post.recent_comments) return false;
     if (prevProps.currentUsername !== nextProps.currentUsername) return false;
     if (prevProps.readonly !== nextProps.readonly) return false;
+    if (prevProps.post.views_count !== nextProps.post.views_count) return false;
+    if (prevProps.viewToken !== nextProps.viewToken) return false;
+    if (prevProps.post.view_token !== nextProps.post.view_token) return false;
     return true;
 });

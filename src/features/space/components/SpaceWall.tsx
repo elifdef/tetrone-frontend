@@ -37,9 +37,14 @@ const SpaceWallContent = ({ space, canManageMembers, canPost }: SpaceWallContent
 
         SpaceService.getSpacePosts(spaceUsername, pageNum)
             .onSuccess((res) => {
-                const newPosts = Array.isArray(res.posts)
+               const viewToken = res.view_token ?? null;
+                const rawPosts = Array.isArray(res.posts)
                     ? res.posts
                     : (res.posts?.data ?? []);
+                const newPosts = rawPosts.map((post: SpacePost) => ({
+                    ...post,
+                    view_token: viewToken,
+                }));
                 const meta = res.meta || (!Array.isArray(res.posts) ? res.posts?.meta : undefined);
 
                 setPosts((prev) => (pageNum === 1 ? newPosts : [...prev, ...newPosts]));

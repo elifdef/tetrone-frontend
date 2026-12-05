@@ -119,6 +119,8 @@ export interface PostEntity extends SpacePost {
     comments_count?: number;
     reposts_count?: number;
     is_liked?: boolean;
+    views_count?: number;
+    view_token?: string | null;
     original_post?: PostEntity | null;
     is_repost?: boolean;
     reactions?: PostReactionItem[];
@@ -176,6 +178,7 @@ export interface PostItemProps {
     onPublishNow?: (postId: number | string) => void;
     onPinToggle?: (postId: number | string) => void;
     isFeed?: boolean;
+    viewToken?: string | null;
 }
 
 export interface CreatePostFormProps {

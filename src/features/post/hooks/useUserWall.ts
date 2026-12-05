@@ -26,6 +26,7 @@ export interface WallPostItem {
     published_at?: string | null;
     created_at?: string | null;
     updated_at?: string | null;
+    view_token?: string | null;
     [key: string]: unknown;
 }
 
@@ -38,6 +39,7 @@ export interface WallPaginationMeta {
 export interface WallPostsPageResponse {
     posts?: WallPostItem[];
     meta?: WallPaginationMeta;
+    view_token?: string | null;
 }
 
 export interface CreateWallPostInput {
@@ -93,8 +95,23 @@ export const useUserWall = (
         number
     >({
         queryKey,
-        queryFn: ({ pageParam = 1 }) =>
-            PostService.getUserPosts(profileUser?.username ?? '', pageParam, activeTab),
+        queryFn: async ({ pageParam = 1 }) => {
+            const res = await PostService.getUserPosts(
+                profileUser?.username ?? '',
+                pageParam,
+                activeTab
+            );
+            const viewToken = res?.view_token ?? null;
+            return {
+                ...res,
+                posts: Array.isArray(res?.posts)
+                    ? res.posts.map((post) => ({
+                          ...post,
+                          view_token: viewToken,
+                      }))
+                    : [],
+            };
+        },
         getNextPageParam: (lastPage) => {
             const meta = lastPage?.meta;
             return meta && meta.current_page < meta.last_page

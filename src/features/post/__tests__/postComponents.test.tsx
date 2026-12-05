@@ -158,7 +158,7 @@ describe('Post Presentation & Media Components', () => {
         expect(onPublishNow).toHaveBeenCalledWith(103);
     });
 
-    it('handles PostFooter reactions, sticker picker hover, nested comments tree, and readonly lock', () => {
+    it('handles PostFooter reactions, sticker picker context menu, nested comments tree, and readonly lock', () => {
         const onToggleReaction = vi.fn();
         const onLike = vi.fn();
         const onRepost = vi.fn();
@@ -203,7 +203,7 @@ describe('Post Presentation & Media Components', () => {
         expect(onToggleReaction).toHaveBeenCalledWith(1, expect.anything());
 
         const likeBtn = screen.getByText('7').closest('button')!;
-        fireEvent.mouseEnter(likeBtn.closest('div')!);
+        fireEvent.contextMenu(likeBtn);
         fireEvent.click(screen.getByTestId('pick-sticker'));
         expect(onToggleReaction).toHaveBeenCalledWith({ id: 99, url: '/sticker.png' });
 

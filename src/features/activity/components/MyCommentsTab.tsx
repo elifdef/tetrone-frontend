@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import ActivityService from '@/services/activity.service';
+import ActivityService from '@features/activity/service/activity.service';
 import CommentService from '@/services/comment.service';
 import ActivityCommentItem from './ActivityCommentItem';
 import InfiniteScrollList from '@/components/common/InfiniteScrollList';
@@ -8,15 +8,21 @@ import { useModal } from '@/app/providers/modal-context';
 import type { ActivityComment } from '@/types/activity';
 
 export interface MyCommentsTabProps {
+    selectedDate?: string | null;
+    timeZone: string;
     onCountUpdate?: (delta: number) => void;
 }
 
-export default function MyCommentsTab({ onCountUpdate }: MyCommentsTabProps) {
+export default function MyCommentsTab({
+    selectedDate,
+    timeZone,
+    onCountUpdate,
+}: MyCommentsTabProps) {
     const { t } = useTranslation();
     const { openConfirm } = useModal();
 
     const [comments, setComments] = useState<ActivityComment[]>([]);
-    const [request, setRequest] = useState({ page: 1, reloadKey: 0 });
+    const [request, setRequest] = useState({ page: 1, reloadKey: 0, date: selectedDate ?? null });
     const [hasMore, setHasMore] = useState(true);
 
     const [isLoadingInitial, setIsLoadingInitial] = useState(true);
@@ -24,9 +30,18 @@ export default function MyCommentsTab({ onCountUpdate }: MyCommentsTabProps) {
     const [error, setError] = useState(false);
 
     useEffect(() => {
+        setComments([]);
+        setError(false);
+        setHasMore(true);
+        setIsLoadingInitial(true);
+        setIsLoadingMore(false);
+        setRequest({ page: 1, reloadKey: 0, date: selectedDate ?? null });
+    }, [selectedDate]);
+
+    useEffect(() => {
         let cancelled = false;
 
-        ActivityService.getMyComments(request.page)
+        ActivityService.getMyComments(request.page, request.date, timeZone)
             .onSuccess((res) => {
                 if (cancelled) return;
                 const items = Array.isArray(res.comments) ? res.comments : [];
@@ -56,7 +71,7 @@ export default function MyCommentsTab({ onCountUpdate }: MyCommentsTabProps) {
         return () => {
             cancelled = true;
         };
-    }, [request]);
+    }, [request, timeZone]);
 
     const loadMore = useCallback(() => {
         if (!isLoadingInitial && !isLoadingMore && hasMore && !error) {
@@ -97,7 +112,9 @@ export default function MyCommentsTab({ onCountUpdate }: MyCommentsTabProps) {
             className="flex flex-col"
             emptyState={
                 <div className="bg-bg-box border border-border p-[20px] text-center text-text-muted text-[11px] italic rounded-[2px]">
-                    {t('empty.comments')}
+                    {selectedDate
+                        ? t('empty.comments_date', { date: selectedDate })
+                        : t('empty.comments')}
                 </div>
             }
         >

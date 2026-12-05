@@ -188,6 +188,7 @@ export interface SpacePostsResponse {
     code: string;
     posts: SpacePost[] | PaginatedData<SpacePost>;
     meta?: PaginationMeta;
+    view_token?: string | null;
 }
 
 export interface SpaceMembersResponse {

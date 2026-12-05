@@ -37,6 +37,7 @@ interface PaginationMeta {
 interface FeedPageResponse {
     posts?: FeedPostItem[];
     meta?: PaginationMeta;
+    view_token?: string | null;
 }
 
 interface FeedAuthUser extends PostAuthor {
@@ -140,8 +141,16 @@ export default function FeedPage() {
     >({
         queryKey: ['feed', activeTab, hashtag],
         initialPageParam: 1,
-        queryFn: ({ pageParam = 1, signal }) =>
-            FeedService.getFeed(activeTab, pageParam, signal, hashtag),
+        queryFn: async ({ pageParam = 1, signal }) => {
+            const res = await FeedService.getFeed(activeTab, pageParam, signal, hashtag);
+            const viewToken = res?.view_token ?? null;
+            return {
+                ...res,
+                posts: Array.isArray(res?.posts)
+                    ? res.posts.map((post) => ({ ...post, view_token: viewToken }))
+                    : [],
+            };
+        },
         getNextPageParam: (lastPage) => {
             const meta = lastPage?.meta;
             return meta && meta.current_page < meta.last_page

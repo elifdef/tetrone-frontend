@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import ActivityService from '@/services/activity.service';
+import ActivityService from '@features/activity/service/activity.service';
 import PostService from '@features/post/services/post.service';
 import PostItem from '@features/post/components/PostItem';
 import InfiniteScrollList from '@/components/common/InfiniteScrollList';
@@ -8,15 +8,21 @@ import { useModal } from '@/app/providers/modal-context';
 import type { SpacePost } from '@/types/space';
 
 export interface MyRepostsTabProps {
+    selectedDate?: string | null;
+    timeZone: string;
     onCountUpdate?: (delta: number) => void;
 }
 
-export default function MyRepostsTab({ onCountUpdate }: MyRepostsTabProps) {
+export default function MyRepostsTab({
+    selectedDate,
+    timeZone,
+    onCountUpdate,
+}: MyRepostsTabProps) {
     const { t } = useTranslation();
     const { openConfirm } = useModal();
 
     const [reposts, setReposts] = useState<SpacePost[]>([]);
-    const [request, setRequest] = useState({ page: 1, reloadKey: 0 });
+    const [request, setRequest] = useState({ page: 1, reloadKey: 0, date: selectedDate ?? null });
     const [hasMore, setHasMore] = useState(true);
 
     const [isLoadingInitial, setIsLoadingInitial] = useState(true);
@@ -24,9 +30,18 @@ export default function MyRepostsTab({ onCountUpdate }: MyRepostsTabProps) {
     const [error, setError] = useState(false);
 
     useEffect(() => {
+        setReposts([]);
+        setError(false);
+        setHasMore(true);
+        setIsLoadingInitial(true);
+        setIsLoadingMore(false);
+        setRequest({ page: 1, reloadKey: 0, date: selectedDate ?? null });
+    }, [selectedDate]);
+
+    useEffect(() => {
         let cancelled = false;
 
-        ActivityService.getMyReposts(request.page)
+        ActivityService.getMyReposts(request.page, request.date, timeZone)
             .onSuccess((res) => {
                 if (cancelled) return;
                 const newReposts = Array.isArray(res.posts) ? res.posts : [];
@@ -56,7 +71,7 @@ export default function MyRepostsTab({ onCountUpdate }: MyRepostsTabProps) {
         return () => {
             cancelled = true;
         };
-    }, [request]);
+    }, [request, timeZone]);
 
     const loadMore = useCallback(() => {
         if (!isLoadingInitial && !isLoadingMore && hasMore && !error) {
@@ -97,7 +112,9 @@ export default function MyRepostsTab({ onCountUpdate }: MyRepostsTabProps) {
             className="flex flex-col gap-[10px]"
             emptyState={
                 <div className="bg-bg-box border border-border p-[20px] text-center text-text-muted text-[11px] italic rounded-[2px]">
-                    {t('empty.reposts')}
+                    {selectedDate
+                        ? t('empty.reposts_date', { date: selectedDate })
+                        : t('empty.reposts')}
                 </div>
             }
         >
