@@ -120,7 +120,6 @@ export interface PostEntity extends SpacePost {
     reposts_count?: number;
     is_liked?: boolean;
     views_count?: number;
-    view_token?: string | null;
     original_post?: PostEntity | null;
     is_repost?: boolean;
     reactions?: PostReactionItem[];
@@ -131,6 +130,8 @@ export interface PostEntity extends SpacePost {
     is_pinned?: boolean;
     can_comment?: boolean;
     recent_comments?: unknown[];
+    view_token?: string | null;
+    feed_debug?: PostFeedDebug | null;
     [key: string]: unknown;
 }
 
@@ -250,4 +251,31 @@ export interface PostInteractionUser {
         username_color?: string | null;
         [key: string]: unknown;
     } | null;
+}
+export interface FeedDebugRank {
+    es_position: number | null;
+    final_position: number;
+    diversified_shift: number;
+}
+
+export interface FeedDebugBreakdown {
+    query_boost?: number;
+    base_score?: number;
+    engagement_contribution?: number;
+    text_quality_contribution?: number;
+    tag_and_word_bonuses?: Record<string, number>;
+    multipliers?: Record<string, number>;
+    time_decay?: number;
+    [key: string]: unknown;
+}
+
+export interface PostFeedDebug {
+    feed_type: 'personal' | 'global' | string;
+    feed_mode: 'smart' | 'strict_chrono' | string;
+    final_score: number | null;
+    rank: FeedDebugRank;
+    reasons: string[];
+    breakdown: FeedDebugBreakdown | null;
+    raw_explanation?: Record<string, unknown> | null;
+    [key: string]: unknown;
 }

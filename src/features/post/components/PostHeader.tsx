@@ -14,6 +14,8 @@ import {
 } from '@ui/Icons';
 import Avatar from '@ui/Avatar';
 import UserDisplayName from '@ui/UserDisplayName';
+import { openFeedDebugModal, useTetroneDebug } from '@utils/debug';
+import type { PostFeedDebug } from '@features/post/types/post';
 
 export interface PostHeaderEntity {
     id?: number | string;
@@ -103,7 +105,17 @@ const PostHeader = <TPost extends PostHeaderPost = PostHeaderPost>({
     const canReport = Boolean(onReport && !isAuthor && !readonly);
     const canPin = Boolean(onPinToggle && (isWallOwner || ((authorIsSpace || targetIsSpace) && isOwner)));
 
-    const showActions = canEdit || canDelete || canReport || Boolean(isScheduled && onPublishNow) || canPin;
+    const isDebug = useTetroneDebug();
+    const feedDebug = (post?.feed_debug as PostFeedDebug | null | undefined) ?? null;
+    const canInspectFeedDebug = Boolean(isDebug && feedDebug);
+
+    const showActions =
+        canEdit ||
+        canDelete ||
+        canReport ||
+        Boolean(isScheduled && onPublishNow) ||
+        canPin ||
+        canInspectFeedDebug;
 
     const authorLink = `/${author.username}`;
 
@@ -313,6 +325,26 @@ const PostHeader = <TPost extends PostHeaderPost = PostHeaderPost>({
                                         <ReportIcon width={14} height={14} /> {t('reports.title')}
                                     </button>
                                 )}
+                                {canInspectFeedDebug && feedDebug && (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        className={menuItemClass}
+                                        onClick={() => {
+                                            openFeedDebugModal({
+                                                postId: post.id,
+                                                feedDebug,
+                                                authorUsername: post.author?.username,
+                                            });
+                                            setShowMenu(false);
+                                        }}
+                                    >
+                                        <span className="font-mono text-[9px] px-[3px] bg-theme-brand text-white font-bold">
+                                            DBG
+                                        </span>
+                                        {t('debug.feed_open_modal')}
+                                    </button>
+                                )}
                             </div>
                         )}
                     </div>
@@ -328,6 +360,7 @@ export default memo(
         prev.post?.id === next.post?.id &&
         prev.post?.is_pinned === next.post?.is_pinned &&
         prev.post?.updated_at === next.post?.updated_at &&
+        prev.post?.feed_debug === next.post?.feed_debug &&
         prev.isOwner === next.isOwner &&
         prev.isAdmin === next.isAdmin &&
         prev.readonly === next.readonly &&

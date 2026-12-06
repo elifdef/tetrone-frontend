@@ -26,6 +26,7 @@ import ProcessingSkeleton, {
 } from '@features/post/components/content/ProcessingSkeleton';
 import type { ApiResponse } from '@/types/api';
 import type { CreatePostPayload, PostAuthor, PostEntity } from '@features/post/types/post';
+import { useTetroneDebug } from '@utils/debug';
 
 export type FeedPostItem = PostEntity;
 
@@ -90,6 +91,8 @@ export default function FeedPage() {
     const { t } = useTranslation();
     usePageTitle(t('common.posts'));
 
+    const isDebug = useTetroneDebug();
+
     const [searchParams, setSearchParams] = useSearchParams();
     const activeTab = searchParams.get('tab') || 'feed';
     const hashtag = searchParams.get('hashtag') || null;
@@ -124,47 +127,47 @@ export default function FeedPage() {
         </button>
     );
 
-    const {
-        data,
-        isLoading,
-        isError,
-        fetchNextPage,
-        hasNextPage,
-        isFetchingNextPage,
-        refetch,
-    } = useInfiniteQuery<
-        FeedPageResponse,
-        Error,
-        InfiniteData<FeedPageResponse>,
-        [string, string, string | null],
-        number
-    >({
-        queryKey: ['feed', activeTab, hashtag],
-        initialPageParam: 1,
-        queryFn: async ({ pageParam = 1, signal }) => {
-            const res = await FeedService.getFeed(activeTab, pageParam, signal, hashtag);
-            const viewToken = res?.view_token ?? null;
-            return {
-                ...res,
-                posts: Array.isArray(res?.posts)
-                    ? res.posts.map((post) => ({ ...post, view_token: viewToken }))
-                    : [],
-            };
-        },
-        getNextPageParam: (lastPage) => {
-            const meta = lastPage?.meta;
-            return meta && meta.current_page < meta.last_page
-                ? meta.current_page + 1
-                : undefined;
-        },
-    });
+const {
+    data,
+    isLoading,
+    isError,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    refetch,
+} = useInfiniteQuery<
+    FeedPageResponse,
+    Error,
+    InfiniteData<FeedPageResponse>,
+    [string, string, string | null, boolean],
+    number
+>({
+    queryKey: ['feed', activeTab, hashtag, isDebug],
+    initialPageParam: 1,
+    queryFn: async ({ pageParam = 1, signal }) => {
+        const res = await FeedService.getFeed(activeTab, pageParam, signal, hashtag);
+        const viewToken = res?.view_token ?? null;
+        return {
+            ...res,
+            posts: Array.isArray(res?.posts)
+                ? res.posts.map((post) => ({ ...post, view_token: viewToken }))
+                : [],
+        };
+    },
+    getNextPageParam: (lastPage) => {
+        const meta = lastPage?.meta;
+        return meta && meta.current_page < meta.last_page
+            ? meta.current_page + 1
+            : undefined;
+    },
+});
 
-    const posts = data?.pages.flatMap((page) => page.posts || []) || [];
+    const posts = data?.pages.flatMap((page) => page.posts) || [];
 
     const prependPostToFeed = (newPost?: FeedPostItem) => {
         if (!newPost || !newPost.id) return;
         queryClient.setQueryData<InfiniteData<FeedPageResponse>>(
-            ['feed', activeTab, hashtag],
+            ['feed', activeTab, hashtag, isDebug],
             (oldData) => {
                 if (!oldData) return oldData;
                 const newPages = [...oldData.pages];
@@ -259,11 +262,11 @@ export default function FeedPage() {
                 className={`flex flex-col w-full ${activeTab === 'global' ? 'mt-[15px]' : ''}`}
             >
                 {posts.map((post) => {
-                    const postOwnerId = post.user?.id ?? post.author?.id;
+                    const postOwner = post.user?.username ?? post.author?.username;
                     const isOwner = Boolean(
-                        authUser?.id !== undefined &&
-                            authUser?.id !== null &&
-                            postOwnerId === authUser.id
+                        authUser?.username !== undefined &&
+                            authUser?.username !== null &&
+                            postOwner === authUser.username
                     );
 
                     return (

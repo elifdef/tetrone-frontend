@@ -13,6 +13,7 @@ import ShareToChatModal from '@features/chat/components/modals/ShareToChatModal'
 import PostService from '@features/post/services/post.service';
 import RepostModal from '@features/post/modals/RepostModal';
 import type { PostReactionItem, PostEntity, PostItemProps } from '@features/post/types/post';
+import PostFeedDebugBar from '@components/debug/PostFeedDebugBar';
 
 export type { PostReactionItem, PostEntity as PostViewModel, PostItemProps };
 
@@ -216,6 +217,15 @@ const PostItem = ({
                     )}
                 </div>
             )}
+            {isFeed && !isInner && !isScheduled && postData.feed_debug && (
+                <div className="pl-[60px] max-md:pl-[10px]">
+                    <PostFeedDebugBar
+                        feedDebug={postData.feed_debug}
+                        postId={postData.id}
+                        authorUsername={postData.author?.username}
+                    />
+                </div>
+            )}
 
             {!isInner && !isScheduled && (
                 <PostFooter
@@ -282,5 +292,7 @@ export default memo(PostItem, (prevProps, nextProps) => {
     if (prevProps.post.views_count !== nextProps.post.views_count) return false;
     if (prevProps.viewToken !== nextProps.viewToken) return false;
     if (prevProps.post.view_token !== nextProps.post.view_token) return false;
+    if (JSON.stringify(prevProps.post.feed_debug) !== JSON.stringify(nextProps.post.feed_debug)) return false;
+    if (prevProps.isFeed !== nextProps.isFeed) return false;
     return true;
 });

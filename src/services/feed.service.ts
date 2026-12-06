@@ -7,6 +7,7 @@ export interface FeedResponse {
     posts?: PostEntity[];
     meta?: PaginationMeta;
     view_token?: string | null;
+    feed_debug?: Record<string, unknown> | null;
 }
 
 const FeedService = {

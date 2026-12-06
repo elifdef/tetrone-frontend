@@ -6,7 +6,7 @@ import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, L
 import Avatar from '../ui/Avatar';
 import { useSocket } from '../../context/SocketContext';
 import OnlineUsersModal from '../modals/OnlineUsersModal';
-import InfoBox from '../ui/InfoBox';
+import InfoBox from '@ui/InfoBox';
 
 const PIE_COLORS = [
     'var(--theme-link)',

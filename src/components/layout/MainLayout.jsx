@@ -7,6 +7,7 @@ import RightSidebar from "./RightSidebar";
 import Footer from "./Footer";
 import EmailVerificationBanner from "./EmailVerificationBanner";
 import MediaDebugModal from "../modals/MediaDebugModal";
+import FeedDebugModal from "../debug/FeedDebugModal";
 import RequestProfilerDrawer from "../modals/RequestProfilerDrawer";
 
 export default function MainLayout() {
@@ -25,6 +26,7 @@ export default function MainLayout() {
             </div>
             <Footer />
             <MediaDebugModal />
+            <FeedDebugModal />
             <RequestProfilerDrawer />
         </AudioProvider>
     );

@@ -8,7 +8,7 @@ import { notifyError } from '../common/Notify';
 import { useDateFormatter } from '../../hooks/useDateFormatter';
 import Avatar from '../ui/Avatar';
 import Button from '../ui/Button';
-import InfoBox from '../ui/InfoBox';
+import InfoBox from '@ui/InfoBox';
 import InfiniteScrollList from '../common/InfiniteScrollList';
 import { userRole } from '../../config';
 import { getRoleTitle } from '../profile/utils/getRoleTitle.jsx';
