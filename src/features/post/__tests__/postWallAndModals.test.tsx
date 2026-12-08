@@ -7,7 +7,7 @@ import WallPostList from '../components/WallPostList';
 import AttachBar from '../components/AttachBar';
 import MediaPreviews from '../components/MediaPreviews';
 import YouTubePreviews from '../components/YouTubePreviews';
-import RepostModal from '../modals/RepostModal';
+import RepostModal from '../components/modals/RepostModal';
 import PostService from '@features/post/services/post.service';
 import { AuthContext, type AuthContextValue } from '@context/AuthContext';
 import type { TipTapDoc } from '@/types/tiptap';

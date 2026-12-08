@@ -11,7 +11,7 @@ import { triggerStickerConfetti } from '@utils/confetti';
 import { PinIcon } from '@ui/Icons';
 import ShareToChatModal from '@features/chat/components/modals/ShareToChatModal';
 import PostService from '@features/post/services/post.service';
-import RepostModal from '@features/post/modals/RepostModal';
+import RepostModal from '@/features/post/components/modals/RepostModal';
 import type { PostReactionItem, PostEntity, PostItemProps } from '@features/post/types/post';
 import PostFeedDebugBar from '@components/debug/PostFeedDebugBar';
 

@@ -6,7 +6,7 @@ import AttachBar from '@features/post/components/AttachBar';
 import MediaPreviews from '@features/post/components/MediaPreviews';
 import YouTubePreviews from '@features/post/components/YouTubePreviews';
 import SmartEditor from '@components/editor/SmartEditor';
-import StickerService from '@services/sticker.service';
+import StickerService from '@/features/stickers/service/sticker.service';
 import { notifySuccess, notifyError } from '@common/Notify';
 import Modal from '@components/modals/Modal';
 import MediaUploadSetupModal from '@components/modals/MediaUploadSetupModal';

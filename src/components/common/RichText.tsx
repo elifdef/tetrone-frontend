@@ -12,7 +12,7 @@ import 'highlight.js/styles/atom-one-dark.css';
 import { CustomStickerNode } from '../editor/extensions/CustomStickerNode';
 import StickerTooltip, { type StickerTooltipSample } from '../editor/StickerTooltip';
 import { PullquoteNode, DetailsNode, SummaryNode } from '../editor/extensions/extensions';
-import StickerService from '../../services/sticker.service';
+import StickerService from '../../features/stickers/service/sticker.service';
 import userService from '../../services/user.service';
 import UserMiniCard from './UserMiniCard';
 import { notifyError, notifySuccess } from '../common/Notify';

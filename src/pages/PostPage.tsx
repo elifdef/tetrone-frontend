@@ -2,7 +2,7 @@ import { useContext, useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import PostItem from '@features/post/components/PostItem';
-import EditPostModal from '@features/post/modals/EditPostModal';
+import EditPostModal from '@/features/post/components/modals/EditPostModal';
 import { usePageTitle } from '@hooks/usePageTitle';
 import { AuthContext } from '@context/AuthContext';
 import CommentsSection from '@components/comments/CommentsSection';

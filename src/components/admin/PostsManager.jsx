@@ -11,7 +11,7 @@ import CustomSelect from '../ui/CustomSelect';
 import DateInput from '../ui/DateInput';
 import InfiniteScrollList from '../common/InfiniteScrollList';
 import PostItem from '@features/post/components/PostItem';
-import EditPostModal from '@features/post/modals/EditPostModal';
+import EditPostModal from '@/features/post/components/modals/EditPostModal';
 import {VerifiedIcon, CloseIcon, EditIcon, DeleteIcon} from '../ui/Icons';
 import {userRole} from '../../config';
 

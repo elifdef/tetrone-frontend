@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import RichText from './RichText';
-import StickerService from '../../services/sticker.service';
+import StickerService from '../../features/stickers/service/sticker.service';
 import userService from '../../services/user.service';
 import type { TipTapDoc } from '@/types/tiptap';
 

@@ -2,7 +2,7 @@ import { useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import PostService from '@features/post/services/post.service';
-import PollVotersModal from '@features/post/modals/PollVotersModal';
+import PollVotersModal from '@/features/post/components/modals/PollVotersModal';
 import { notifyError, notifySuccess } from '@common/Notify';
 import { useModal } from '@context/ModalContext';
 import Button from '@ui/Button';

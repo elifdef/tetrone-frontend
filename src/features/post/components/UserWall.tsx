@@ -12,7 +12,7 @@ import WallHeader from './WallHeader';
 import CreatePostForm from './CreatePostForm';
 import WallPostList from './WallPostList';
 import InfiniteScrollList from '@common/InfiniteScrollList';
-import EditPostModal from '../modals/EditPostModal';
+import EditPostModal from './modals/EditPostModal';
 import ProcessingSkeleton, { type PendingPostMeta } from './content/ProcessingSkeleton';
 import type { PostAuthor } from '@features/post/types/post';
 

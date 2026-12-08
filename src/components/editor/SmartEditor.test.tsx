@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import SmartEditor from './SmartEditor';
 import RichText from '../common/RichText';
-import StickerService from '../../services/sticker.service';
+import StickerService from '../../features/stickers/service/sticker.service';
 import { FULL_POST_FIXTURE } from './presets.test';
 import { validateTipTapDoc } from './presets';
 import type { TipTapDoc } from '@/types/tiptap';

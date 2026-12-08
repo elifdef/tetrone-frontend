@@ -8,7 +8,8 @@
       "@context/*": ["./src/context/*"],
       "@services/*": ["./src/services/*"],
       "@utils/*": ["./src/utils/*"],
-      "@common/*": ["./src/components/common/*"]
+      "@common/*": ["./src/components/common/*"],
+      "@pages/*": ["./src/pages/*"]
     }
   },
   "exclude": ["node_modules", "dist"]

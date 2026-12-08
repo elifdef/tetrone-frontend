@@ -4,14 +4,16 @@ import { GuestGuard, AuthGuard, SetupGuard, RoleGuard } from './Guards';
 import MainLayout from '@/components/layout/MainLayout';
 import { userRole } from '@/config';
 
-import SettingsPage from '@/pages/SettingsPage';
-import LoginPage from '@/pages/LoginPage';
-import RegisterPage from '@/pages/RegisterPage';
-import SetupProfilePage from '@/pages/SetupProfilePage';
+import LoginPage from '@pages/LoginPage';
+import RegisterPage from '@pages/RegisterPage';
+import ForgotPasswordPage from '@pages/ForgotPasswordPage';
+
+import SettingsPage from '@pages/SettingsPage';
+import SetupProfilePage from '@pages/SetupProfilePage';
 import IndexPage from '@/pages/IndexPage';
-import FeedPage from '@/pages/FeedPage';
+import FeedPage from '@pages/FeedPage';
 import FriendsPage from '@/pages/FriendsPage';
-import PostPage from '@/pages/PostPage';
+import PostPage from '@pages/PostPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import SupportPage from '@/pages/SupportPage';
 import SupportPanelPage from '@/pages/SupportPanelPage';
@@ -19,14 +21,13 @@ import RulesPage from '@/pages/RulesPage';
 import ModerationPage from '@/pages/ModerationPage';
 import AdminUserInfo from '@/components/admin/AdminUserInfo';
 import NotificationsPage from '@/pages/NotificationsPage';
-import ActivityPage from '@/pages/ActivityPage';
-import ChatPage from '@/pages/ChatPage';
-import StickerShopPage from '@/pages/StickerShopPage';
+import ActivityPage from '@pages/ActivityPage';
+import ChatPage from '@pages/ChatPage';
+import StickerShopPage from '@pages/StickerShopPage';
 import AdminPage from '@/pages/AdminPage';
-import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
 import EntityResolverPage from '@/pages/EntityResolverPage';
-import SpacesPage from '@/pages/SpacesPage';
-import AboutPage from '@/pages/AboutPage';
+import SpacesPage from '@pages/SpacesPage';
+import AboutPage from '@pages/AboutPage';
 
 export default function AppRoutes() {
     const { user } = useAuth();

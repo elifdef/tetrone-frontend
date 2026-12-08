@@ -29,7 +29,8 @@
       "@context/*": ["./src/context/*"],
       "@services/*": ["./src/services/*"],
       "@utils/*": ["./src/utils/*"],
-      "@common/*": ["./src/components/common/*"]
+      "@common/*": ["./src/components/common/*"],
+      "@pages/*": ["./src/pages/*"]
     },
     "types": ["vite/client", "vitest/globals"]
   },

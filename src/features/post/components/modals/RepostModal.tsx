@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import PostService from '@features/post/services/post.service';
-import StickerService from '@/services/sticker.service';
+import StickerService from '@/features/stickers/service/sticker.service';
 import SpaceService from '@/services/space.service';
 import Modal from '@/components/modals/Modal';
 import SmartEditor from '@/components/editor/SmartEditor';

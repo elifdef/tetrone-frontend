@@ -14,7 +14,7 @@ import PostAttachmentsDebugList from '@components/debug/PostAttachmentsDebugList
 import Avatar from '@ui/Avatar';
 import RichText from '@common/RichText';
 import PostService from '@features/post/services/post.service';
-import PostReactionsModal from '@features/post/modals/PostReactionsModal';
+import PostReactionsModal from '@/features/post/components/modals/PostReactionsModal';
 import type { PostInteractionUser } from '@features/post/types/post';
 import { LikeIcon, CommentIcon, RepostIcon } from '@ui/Icons';
 

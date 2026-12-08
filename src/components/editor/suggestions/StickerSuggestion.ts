@@ -6,7 +6,7 @@ import SuggestionList, {
     type SuggestionListHandle,
     type SuggestionListProps,
 } from '../SuggestionList';
-import StickerService from '@services/sticker.service';
+import StickerService from '@/features/stickers/service/sticker.service';
 
 interface RawStickerPack {
     short_name?: string;
@@ -20,6 +20,10 @@ interface RawStickerPack {
 }
 
 let cachedStickers: StickerSuggestionItem[] | null = null;
+
+export const clearStickerSuggestionCache = (): void => {
+    cachedStickers = null;
+};
 
 const stickerSuggestion: Omit<SuggestionOptions<StickerSuggestionItem, StickerSuggestionItem>, 'editor'> = {
     char: ':',
