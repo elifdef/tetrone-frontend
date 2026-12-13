@@ -6,12 +6,16 @@ import {
     useStickerHoldPreview,
     StickerHoldPreviewOverlay,
 } from '../../features/stickers/components/StickerHoldPreview';
+import StickerMedia from '../../features/stickers/components/StickerMedia';
 
 export interface PickerStickerItem {
     id: number | string;
     shortcode: string;
     url?: string;
     src?: string;
+    poster_url?: string | null;
+    is_animated?: boolean;
+    is_processing?: boolean;
     keywords?: string;
     pack_short_name?: string;
     packName?: string;
@@ -39,6 +43,12 @@ export interface StickerPickerProps {
 
 let globalPacksCache: PickerStickerPack[] | null = null;
 let fetchPacksPromise: Promise<PickerStickerPack[]> | null = null;
+
+function hasProcessingStickers(packsList: PickerStickerPack[]): boolean {
+    return packsList.some((pack) =>
+        pack.stickers?.some((sticker) => Boolean(sticker.is_processing))
+    );
+}
 
 export const clearStickerPacksCache = (): void => {
     globalPacksCache = null;
@@ -105,33 +115,63 @@ export default function StickerPicker({
     useEffect(() => {
         if (externalPacks && externalPacks.length > 0) return;
 
-        if (globalPacksCache !== null) {
-            setInternalPacks(globalPacksCache);
-            return;
-        }
+        let cancelled = false;
+        let retryTimer: number | null = null;
 
-        setInternalLoading(true);
+        const loadPacks = (showLoader: boolean) => {
+            if (globalPacksCache !== null && !hasProcessingStickers(globalPacksCache)) {
+                setInternalPacks(globalPacksCache);
+                return;
+            }
 
-        if (!fetchPacksPromise) {
-            fetchPacksPromise = new Promise<PickerStickerPack[]>((resolve) => {
-                StickerService.getMyPacks()
-                    .onSuccess((res) => {
-                        const fetched = (res.packs || res.data || []) as PickerStickerPack[];
-                        globalPacksCache = fetched;
-                        resolve(fetched);
-                    })
-                    .onError(() => {
-                        globalPacksCache = [];
-                        resolve([]);
-                    });
+            if (showLoader) {
+                setInternalLoading(true);
+            }
+
+            if (!fetchPacksPromise) {
+                fetchPacksPromise = new Promise<PickerStickerPack[]>((resolve) => {
+                    StickerService.getMyPacks()
+                        .onSuccess((res) => {
+                            const fetched = (res.packs || res.data || []) as PickerStickerPack[];
+                            if (!hasProcessingStickers(fetched)) {
+                                globalPacksCache = fetched;
+                            } else {
+                                globalPacksCache = null;
+                            }
+                            resolve(fetched);
+                        })
+                        .onError(() => {
+                            globalPacksCache = [];
+                            resolve([]);
+                        });
+                });
+            }
+
+            void fetchPacksPromise.then((data) => {
+                fetchPacksPromise = null;
+                if (cancelled) return;
+
+                setInternalPacks(data);
+                setInternalLoading(false);
+
+                if (hasProcessingStickers(data)) {
+                    retryTimer = window.setTimeout(() => {
+                        if (!cancelled) {
+                            loadPacks(false);
+                        }
+                    }, 2500);
+                }
             });
-        }
+        };
 
-        void fetchPacksPromise.then((data) => {
-            setInternalPacks(data);
-            setInternalLoading(false);
-            fetchPacksPromise = null;
-        });
+        loadPacks(globalPacksCache === null);
+
+        return () => {
+            cancelled = true;
+            if (retryTimer !== null) {
+                window.clearTimeout(retryTimer);
+            }
+        };
     }, [externalPacks]);
 
     useEffect(() => {
@@ -267,9 +307,13 @@ export default function StickerPicker({
                                                 }
                                                 title={`:${sticker.shortcode}:`}
                                             >
-                                                <img
-                                                    src={sticker.url || sticker.src}
+                                                <StickerMedia
+                                                    url={sticker.url || sticker.src}
+                                                    posterUrl={sticker.poster_url}
+                                                    isAnimated={sticker.is_animated}
+                                                    isProcessing={sticker.is_processing}
                                                     alt={sticker.shortcode}
+                                                    showGifBadge={true}
                                                     className={`${imgSizeClass} w-auto h-auto object-contain pointer-events-none transition-transform duration-150 group-hover:scale-110`}
                                                 />
                                             </button>
@@ -318,9 +362,13 @@ export default function StickerPicker({
                                                     onClick={() => onSelect(sticker, pack)}
                                                     title={`:${sticker.shortcode}:`}
                                                 >
-                                                    <img
-                                                        src={sticker.url || sticker.src}
+                                                    <StickerMedia
+                                                        url={sticker.url || sticker.src}
+                                                        posterUrl={sticker.poster_url}
+                                                        isAnimated={sticker.is_animated}
+                                                        isProcessing={sticker.is_processing}
                                                         alt={sticker.shortcode}
+                                                        showGifBadge={true}
                                                         className={`${imgSizeClass} w-auto h-auto object-contain pointer-events-none transition-transform duration-150 group-hover:scale-110`}
                                                     />
                                                 </button>
@@ -357,10 +405,11 @@ export default function StickerPicker({
                         )}
 
                         {packs.map((pack) => {
+                            const firstSticker = pack.stickers?.[0];
                             const iconUrl =
                                 pack.cover_url ||
-                                (pack.stickers && pack.stickers[0]
-                                    ? pack.stickers[0].url || pack.stickers[0].src
+                                (firstSticker
+                                    ? firstSticker.poster_url || firstSticker.url || firstSticker.src
                                     : null);
                             const tabId = `pack-${pack.id}`;
                             const isActive = activeTab === tabId;
@@ -378,8 +427,10 @@ export default function StickerPicker({
                                     title={pack.title}
                                 >
                                     {iconUrl ? (
-                                        <img
-                                            src={iconUrl}
+                                        <StickerMedia
+                                            url={iconUrl}
+                                            posterUrl={firstSticker?.poster_url}
+                                            isAnimated={false}
                                             alt={pack.title}
                                             className="w-[20px] h-[20px] object-contain pointer-events-none"
                                         />

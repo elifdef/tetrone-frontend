@@ -7,7 +7,8 @@ export type SettingsTabId =
     | 'security'
     | 'notifications'
     | 'sessions'
-    | 'privacy';
+    | 'privacy'
+    | 'interface';
 
 export interface ProfileFormState {
     first_name: string;

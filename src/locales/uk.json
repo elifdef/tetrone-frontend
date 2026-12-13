@@ -1825,7 +1825,17 @@
         "no_other_sessions": "Немає інших активних сесій",
         "no_sticker_selected": "Стікер не вибрано",
         "started_at": "Початок сесії",
-        "terminate_session": "Завершити сесію"
+        "terminate_session": "Завершити сесію",
+        "tab_interface_media": "Інтерфейс",
+        "interface_media_title": "Налаштування медіа та анімацій",
+        "autoplay_animated_stickers": "Автоматично відтворювати анімовані стікери",
+        "autoplay_animated_stickers_desc": "Якщо вимкнено, у пікері та стрічці показуватиметься статичний кадр для економії памʼяті.",
+        "play_sticker_on_hover": "Відтворювати при наведенні або утриманні",
+        "play_sticker_on_hover_desc": "Запускає анімацію стікера, коли ви наводите курсор або затискаєте його.",
+        "max_concurrent_animated_stickers": "Ліміт одночасних анімацій стікерів на екрані",
+        "max_concurrent_animated_stickers_desc": "Обмежує кількість одночасно активних відео-стікерів у видимій області.",
+        "unlimited_animations": "Без ліміту",
+        "custom_limit": "Свій ліміт"
     },
     "sidebar": {
         "guest": {

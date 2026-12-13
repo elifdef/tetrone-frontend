@@ -11,6 +11,7 @@ import {
     useStickerHoldPreview,
     StickerHoldPreviewOverlay,
 } from '../StickerHoldPreview';
+import StickerMedia from '../StickerMedia';
 import type { StickerItem, StickerPackItem } from '@/types/sticker';
 
 export interface StickerPackModalProps {
@@ -187,8 +188,11 @@ export default function StickerPackModal({
                                     alt={pack.title}
                                 />
                             ) : pack.stickers && pack.stickers[0] ? (
-                                <img
-                                    src={pack.stickers[0].url}
+                                <StickerMedia
+                                    url={pack.stickers[0].url}
+                                    posterUrl={pack.stickers[0].poster_url}
+                                    isAnimated={pack.stickers[0].is_animated}
+                                    isProcessing={pack.stickers[0].is_processing}
                                     className="w-full h-full object-contain"
                                     alt={pack.title}
                                 />
@@ -291,9 +295,13 @@ export default function StickerPackModal({
                                                     ★
                                                 </span>
                                             )}
-                                            <img
-                                                src={sticker.url}
+                                            <StickerMedia
+                                                url={sticker.url}
+                                                posterUrl={sticker.poster_url}
+                                                isAnimated={sticker.is_animated}
+                                                isProcessing={sticker.is_processing}
                                                 alt={sticker.shortcode}
+                                                showGifBadge={true}
                                                 className="w-full h-full object-contain pointer-events-none"
                                             />
                                         </button>
@@ -328,8 +336,12 @@ export default function StickerPackModal({
                                 </div>
                                 <div className="p-[15px] flex flex-col items-center bg-bg-page">
                                     <div className="w-[112px] h-[112px] bg-bg-box border border-border p-[8px] flex items-center justify-center mb-[12px]">
-                                        <img
-                                            src={selectedSticker.url}
+                                        <StickerMedia
+                                            url={selectedSticker.url}
+                                            posterUrl={selectedSticker.poster_url}
+                                            isAnimated={selectedSticker.is_animated}
+                                            isProcessing={selectedSticker.is_processing}
+                                            forcePlay={true}
                                             className="max-w-full max-h-full object-contain"
                                             alt={selectedSticker.shortcode}
                                         />

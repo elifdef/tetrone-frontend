@@ -34,6 +34,12 @@ import { useNavigate } from 'react-router';
 import { decodeTipTapContent, ensureMentionSpacing, processHashtags } from '../../utils/tiptapContent';
 import type { TipTapDoc } from '@/types/tiptap';
 import type { UserData } from '@/types/user';
+import { useClientSettings } from '@/hooks/useClientSettings';
+import {
+    claimAnimationSlot,
+    releaseAnimationSlot,
+    subscribeAnimationSlots,
+} from '@/features/stickers/components/StickerMedia';
 
 export interface RichTextProps {
     text?: TipTapDoc | Record<string, unknown> | string | null;
@@ -176,6 +182,8 @@ const RichText = React.memo(function RichText({ text, className = 'post-text', l
     const mentionOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const mentionCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+    const { settings } = useClientSettings();
+
     const { finalHtml, requiresExpansion } = useMemo(() => {
         if (!text || typeof text !== 'object') return { finalHtml: null, requiresExpansion: false };
 
@@ -258,6 +266,100 @@ const RichText = React.memo(function RichText({ text, className = 'post-text', l
         });
     }, [finalHtml, t]);
 
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
+
+        const videos = Array.from(container.querySelectorAll('video.micro-sticker')) as HTMLVideoElement[];
+        if (videos.length === 0) return;
+
+        const cleanups: Array<() => void> = [];
+
+        videos.forEach((video, index) => {
+            video.muted = true;
+            video.defaultMuted = true;
+            video.loop = true;
+            video.playsInline = true;
+
+            const slotId = `richtext-${video.getAttribute('src') || ''}-${index}-${Math.random().toString(36).slice(2, 7)}`;
+            let isVisible = false;
+            let isHovered = false;
+            let hasSlot = false;
+
+            const syncPlayback = () => {
+                const shouldPlay =
+                    (isHovered && settings.playStickerOnHover) ||
+                    (settings.autoplayAnimatedStickers && isVisible && hasSlot);
+
+                if (shouldPlay) {
+                    video.muted = true;
+                    if (video.paused) {
+                        void video.play().catch(() => {});
+                    }
+                } else if (!video.paused) {
+                    video.pause();
+                }
+            };
+
+            const tryClaim = () => {
+                if (!settings.autoplayAnimatedStickers || !isVisible) {
+                    releaseAnimationSlot(slotId);
+                    hasSlot = false;
+                } else {
+                    hasSlot = claimAnimationSlot(slotId, settings.maxConcurrentAnimatedStickers);
+                }
+                syncPlayback();
+            };
+
+            const onEnter = () => {
+                isHovered = true;
+                syncPlayback();
+            };
+
+            const onLeave = () => {
+                isHovered = false;
+                syncPlayback();
+            };
+
+            video.addEventListener('mouseenter', onEnter);
+            video.addEventListener('mouseleave', onLeave);
+
+            const unsubscribe = subscribeAnimationSlots(tryClaim);
+
+            let observer: IntersectionObserver | null = null;
+            if (typeof IntersectionObserver !== 'undefined') {
+                observer = new IntersectionObserver(
+                    (entries) => {
+                        isVisible = Boolean(entries[0]?.isIntersecting);
+                        tryClaim();
+                    },
+                    { rootMargin: '60px' }
+                );
+                observer.observe(video);
+            } else {
+                isVisible = true;
+                tryClaim();
+            }
+
+            cleanups.push(() => {
+                video.removeEventListener('mouseenter', onEnter);
+                video.removeEventListener('mouseleave', onLeave);
+                unsubscribe();
+                observer?.disconnect();
+                releaseAnimationSlot(slotId);
+            });
+        });
+
+        return () => {
+            cleanups.forEach((fn) => fn());
+        };
+    }, [
+        finalHtml,
+        settings.autoplayAnimatedStickers,
+        settings.maxConcurrentAnimatedStickers,
+        settings.playStickerOnHover,
+    ]);
+
     const handleClick = useCallback(
         (e: MouseEvent<HTMLDivElement>) => {
             const target = e.target as HTMLElement | null;
@@ -290,9 +392,9 @@ const RichText = React.memo(function RichText({ text, className = 'post-text', l
                 e.stopPropagation();
 
                 let packName = target.getAttribute('data-pack-name');
-                const imgTarget = target as HTMLImageElement;
-                if (!packName && imgTarget.src) {
-                    const match = imgTarget.src.match(/\/storage\/emojis\/([^/]+)\//);
+                const mediaSrc = target.getAttribute('src') || '';
+                if (!packName && mediaSrc) {
+                    const match = mediaSrc.match(/\/storage\/emojis\/([^/]+)\//);
                     if (match) packName = match[1];
                 }
 

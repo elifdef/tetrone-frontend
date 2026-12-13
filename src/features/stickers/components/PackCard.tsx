@@ -5,6 +5,7 @@ import {
     useStickerHoldPreview,
     StickerHoldPreviewOverlay,
 } from './StickerHoldPreview';
+import StickerMedia from './StickerMedia';
 import type { StickerPackItem } from '@/types/sticker';
 
 export interface PackCardProps {
@@ -52,9 +53,12 @@ export default function PackCard({
                             ) : previewStickers.length > 0 ? (
                                 <div className="grid grid-cols-2 gap-[2px] w-full h-full p-[2px]">
                                     {previewStickers.slice(0, 4).map((sticker) => (
-                                        <img
+                                        <StickerMedia
                                             key={sticker.id}
-                                            src={sticker.url}
+                                            url={sticker.url}
+                                            posterUrl={sticker.poster_url}
+                                            isAnimated={sticker.is_animated}
+                                            isProcessing={sticker.is_processing}
                                             alt=""
                                             className="w-full h-full object-contain"
                                         />
@@ -127,9 +131,13 @@ export default function PackCard({
                                     title={`:${sticker.shortcode}:`}
                                     className="w-[26px] h-[26px] bg-bg-page border border-border/60 hover:border-theme-link p-[2px] flex items-center justify-center shrink-0 select-none"
                                 >
-                                    <img
-                                        src={sticker.url}
+                                    <StickerMedia
+                                        url={sticker.url}
+                                        posterUrl={sticker.poster_url}
+                                        isAnimated={sticker.is_animated}
+                                        isProcessing={sticker.is_processing}
                                         alt={sticker.shortcode}
+                                        showGifBadge={true}
                                         className="w-full h-full object-contain pointer-events-none"
                                     />
                                 </div>

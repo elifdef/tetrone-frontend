@@ -2,6 +2,9 @@ export interface StickerItem {
     id: number | string;
     shortcode: string;
     url: string;
+    poster_url?: string | null;
+    is_animated?: boolean;
+    is_processing?: boolean;
     keywords?: string | null;
     sort_order?: number;
 }

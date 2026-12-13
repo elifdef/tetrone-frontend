@@ -34,6 +34,9 @@ export default function StickerEditorModal({
     const [keywords, setKeywords] = useState<string>(stickerToEdit?.keywords ?? '');
     const [sampleIndex] = useState<number>(() => Math.floor(Math.random() * 8) + 1);
 
+    const [isAnimatedFile, setIsAnimatedFile] = useState<boolean>(
+    Boolean(stickerToEdit?.is_animated || /\.webm($|\?)/i.test(stickerToEdit?.url || '')));
+
     const fileInputRef = useRef<HTMLInputElement | null>(null);
 
     const tagsArray = keywords.split(',').filter((k) => k.trim() !== '');
@@ -50,15 +53,11 @@ export default function StickerEditorModal({
 
         setFile(selectedFile);
         setPreview(URL.createObjectURL(selectedFile));
-
-        if (!shortcode && !isEditMode) {
-            const defaultName = selectedFile.name
-                .replace(/\.[^/.]+$/, '')
-                .replace(/[^a-zA-Z0-9_]/g, '')
-                .slice(0, 30);
-            setShortcode(defaultName || 'sticker');
-            if (defaultName) setKeywords(defaultName);
-        }
+        setIsAnimatedFile(
+            selectedFile.type === 'image/gif' ||
+            selectedFile.type === 'video/webm' ||
+            /\.(gif|webm)$/i.test(selectedFile.name)
+        );
     };
 
     const handleSave = () => {
@@ -170,18 +169,29 @@ export default function StickerEditorModal({
                             title={t('stickers.click_to_upload')}
                         >
                             {preview ? (
-                                <img
-                                    src={preview}
-                                    alt="Preview"
-                                    className="w-full h-full object-contain"
-                                />
+                                file?.type === 'video/webm' || /\.webm($|\?)/i.test(preview) ? (
+                                    <video
+                                        src={preview}
+                                        autoPlay
+                                        loop
+                                        muted
+                                        playsInline
+                                        className="w-full h-full object-contain"
+                                    />
+                                ) : (
+                                    <img
+                                        src={preview}
+                                        alt="Preview"
+                                        className="w-full h-full object-contain"
+                                    />
+                                )
                             ) : (
                                 <>
                                     <span className="text-[32px] text-theme-link opacity-70 leading-none font-bold">
                                         +
                                     </span>
                                     <span className="text-[9px] text-text-muted mt-[4px]">
-                                        PNG / WEBP
+                                        PNG / WEBP / GIF
                                     </span>
                                 </>
                             )}

@@ -4,6 +4,7 @@ import {
     useStickerHoldPreview,
     StickerHoldPreviewOverlay,
 } from './StickerHoldPreview';
+import StickerMedia from './StickerMedia';
 import type {
     StickerGridMode,
     StickerRenamePreview,
@@ -141,9 +142,13 @@ export default function StickerPackGrid({
                             )}
 
                             <div className="w-[46px] h-[46px] flex items-center justify-center">
-                                <img
-                                    src={sticker.url}
+                                <StickerMedia
+                                    url={sticker.url}
+                                    posterUrl={sticker.poster_url}
+                                    isAnimated={sticker.is_animated}
+                                    isProcessing={sticker.is_processing}
                                     alt={sticker.shortcode}
+                                    showGifBadge={true}
                                     className="max-w-full max-h-full object-contain pointer-events-none"
                                 />
                             </div>

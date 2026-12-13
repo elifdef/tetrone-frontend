@@ -1,20 +1,16 @@
-import {
-    useState,
-    useRef,
-    useEffect,
-    useCallback,
-    useMemo,
-    type PointerEvent as ReactPointerEvent,
-    type MouseEvent as ReactMouseEvent,
-} from 'react';
+import {useState, useRef, useEffect, useCallback, useMemo, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent} from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import StickerMedia from './StickerMedia';
 
 export interface HoldPreviewSticker {
     id: number | string;
     shortcode: string;
     url?: string;
     src?: string;
+    poster_url?: string | null;
+    is_animated?: boolean;
+    is_processing?: boolean;
     keywords?: string | null;
 }
 
@@ -163,9 +159,13 @@ export function StickerHoldPreviewOverlay({ sticker }: StickerHoldPreviewOverlay
             <div className="flex flex-col items-center max-w-[260px] px-[16px] py-[14px] bg-bg-box border border-border shadow-[0_8px_28px_rgba(0,0,0,0.45)] animate-[fadeIn_0.12s_ease-out]">
                 <div className="w-[152px] h-[152px] bg-bg-page border border-border/80 p-[10px] flex items-center justify-center mb-[10px]">
                     {imageSrc && (
-                        <img
-                            src={imageSrc}
+                        <StickerMedia
+                            url={imageSrc}
+                            posterUrl={sticker.poster_url}
+                            isAnimated={sticker.is_animated}
+                            isProcessing={sticker.is_processing}
                             alt={sticker.shortcode}
+                            forcePlay={true}
                             className="max-w-full max-h-full object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.18)]"
                         />
                     )}

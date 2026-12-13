@@ -8,6 +8,7 @@ import PersonalizationSettings from '@/features/settings/components/Personalizat
 import NotificationSettings from '@/features/settings/components/NotificationSettings';
 import SessionsSettings from '@/features/settings/components/SessionsSettings';
 import PrivacySettings from '@/features/settings/components/PrivacySettings';
+import InterfaceMediaSettings from '@/features/settings/components/InterfaceMediaSettings';
 import type { SettingsTabId } from '@/features/settings/types/settings';
 
 const SettingsPage = () => {
@@ -21,6 +22,7 @@ const SettingsPage = () => {
         if (activeTab === 'notifications') return t('common.notifications');
         if (activeTab === 'sessions') return t('settings.sessions');
         if (activeTab === 'privacy') return t('common.privacy');
+        if (activeTab === 'interface') return t('settings.interface');
         return t('settings.profile_settings');
     };
 
@@ -33,6 +35,7 @@ const SettingsPage = () => {
         { id: 'notifications', label: t('common.notifications') },
         { id: 'sessions', label: t('settings.sessions') },
         { id: 'privacy', label: t('common.privacy') },
+        { id: 'interface', label: t('settings.tab_interface_media') }
     ];
 
     const handleTabChange = (tabId: string) => {
@@ -58,6 +61,7 @@ const SettingsPage = () => {
                 {activeTab === 'notifications' && <NotificationSettings />}
                 {activeTab === 'sessions' && <SessionsSettings />}
                 {activeTab === 'privacy' && <PrivacySettings />}
+                {activeTab === 'interface' && <InterfaceMediaSettings/>}
             </div>
         </div>
     );

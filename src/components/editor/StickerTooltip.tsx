@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import Button from '@ui/Button';
 import StickerService from '@features/stickers/service/sticker.service';
+import StickerMedia from '@features/stickers/components/StickerMedia';
 import { notifyError, notifySuccess } from '@common/Notify';
 import { clearStickerPacksCache } from './StickerPicker';
 
@@ -23,6 +24,9 @@ export interface StickerTooltipPackInfo {
 export interface StickerTooltipSample {
     id: number | string;
     url: string;
+    poster_url?: string | null;
+    is_animated?: boolean;
+    is_processing?: boolean;
     shortcode: string;
 }
 
@@ -83,7 +87,9 @@ export default function StickerTooltip({
             ? Math.max(8, Math.min(position.x, window.innerWidth - TOOLTIP_WIDTH - 12))
             : position.x;
 
-    const coverSrc = packData.cover_url || previewSamples[0]?.url || null;
+    const firstSample = previewSamples[0];
+    const coverSrc =
+        packData.cover_url || firstSample?.poster_url || firstSample?.url || null;
     const packCatalogUrl = `/stickers-shop?tab=catalog&filter%5Bsearch%5D=${encodeURIComponent(
         packData.short_name || ''
     )}`;
@@ -103,8 +109,10 @@ export default function StickerTooltip({
                     <div className="flex items-start gap-[8px]">
                         <div className="w-[40px] h-[40px] shrink-0 border border-border bg-bg-page p-[2px] flex items-center justify-center overflow-hidden">
                             {coverSrc ? (
-                                <img
-                                    src={coverSrc}
+                                <StickerMedia
+                                    url={coverSrc}
+                                    posterUrl={firstSample?.poster_url}
+                                    isAnimated={false}
                                     alt={packData.title ?? ''}
                                     className="w-full h-full object-cover"
                                 />
@@ -168,9 +176,13 @@ export default function StickerTooltip({
                                     title={`:${sample.shortcode}:`}
                                     className="aspect-square bg-bg-box border border-border/50 p-[2px] flex items-center justify-center"
                                 >
-                                    <img
-                                        src={sample.url}
+                                    <StickerMedia
+                                        url={sample.url}
+                                        posterUrl={sample.poster_url}
+                                        isAnimated={sample.is_animated}
+                                        isProcessing={sample.is_processing}
                                         alt={sample.shortcode}
+                                        showGifBadge={true}
                                         className="w-full h-full object-contain"
                                     />
                                 </div>
