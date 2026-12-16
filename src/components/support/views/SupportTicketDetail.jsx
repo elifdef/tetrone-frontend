@@ -6,6 +6,7 @@ import * as z from 'zod';
 import supportService from '../../../services/support.service';
 import { useDateFormatter } from '../../../hooks/useDateFormatter';
 import Button from '../../ui/Button';
+import { SupportTicketDetailSkeleton } from '../../ui/Skeleton';
 import { AuthContext } from '../../../context/AuthContext';
 import TicketMessageBubble from './TicketMessageBubble';
 
@@ -60,7 +61,7 @@ export default function SupportTicketDetail({ navigateTo, ticketId }) {
         return <span className={cls}>{t(`support.status_${status}`)}</span>;
     };
 
-    if (loading) return <div className="p-[20px] text-center text-text-muted italic border border-border bg-[rgba(128,128,128,0.02)]">{t('common.loading')}</div>;
+    if (loading) return <SupportTicketDetailSkeleton />;
     if (!ticket) return null;
 
     const isClosed = ticket.status === 'closed' || ticket.status === 'resolved';

@@ -195,14 +195,13 @@ export default function fetchClient<T extends object = Record<string, unknown>>(
             const responseCode = typeof data.code === 'string' ? data.code : undefined;
             const rawMessage = typeof data.message === 'string' ? data.message : undefined;
             const isSuccess = responseData.ok && !responseCode?.startsWith('ERR_');
+            const isMaintenance = !silentAuth && response.status === 503;
 
             if (!silentAuth) {
                 if (response.status === 401 && responseCode !== 'ERR_INVALID_CREDENTIALS') {
                     window.dispatchEvent(new CustomEvent('session-expired'));
-                } else if (response.status === 503) {
+                } else if (isMaintenance) {
                     window.dispatchEvent(new CustomEvent('server-maintenance'));
-                } else if (response.status >= 500 || responseCode === 'CRITICAL_SERVER_ERROR') {
-                    window.dispatchEvent(new CustomEvent('server-error'));
                 }
             }
 
@@ -231,8 +230,11 @@ export default function fetchClient<T extends object = Record<string, unknown>>(
                     response.status === 401 &&
                     responseCode !== 'ERR_INVALID_CREDENTIALS';
 
-                if (!silent && !silentError && !isSessionRedirect) {
-                    notifyError(resolveErrorMessage(responseCode, rawMessage));
+                if (!silent && !silentError && !isSessionRedirect && !isMaintenance) {
+                    const effectiveErrorCode =
+                        responseCode ||
+                        (response.status >= 500 ? 'CRITICAL_SERVER_ERROR' : undefined);
+                    notifyError(resolveErrorMessage(effectiveErrorCode, rawMessage));
                 }
             }
 
@@ -255,10 +257,6 @@ export default function fetchClient<T extends object = Record<string, unknown>>(
 
             if (APP_ENV === 'dev') {
                 console.error(`Network/CORS Error [${normalizedMethod} ${endpoint}]`, error);
-            }
-
-            if (!silentAuth) {
-                window.dispatchEvent(new CustomEvent('server-offline'));
             }
 
             if (!silent && !silentError) {

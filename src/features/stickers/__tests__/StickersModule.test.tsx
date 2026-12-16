@@ -90,6 +90,8 @@ describe('StickersModule', () => {
 
     it('submits description when creating a new sticker pack', async () => {
         vi.mocked(StickerService.createPack).mockResolvedValue({
+            status: 200,
+            ok: true,
             code: 'PACK_CREATED',
             pack: samplePack,
         });
@@ -121,6 +123,8 @@ describe('StickersModule', () => {
 
     it('stages inline bulk-renamed stickers with %inc and sends them in updatePack on save', async () => {
         vi.mocked(StickerService.updatePack).mockResolvedValue({
+            status: 200,
+            ok: true,
             code: 'PACK_UPDATED',
             pack: samplePack,
         });
@@ -164,6 +168,8 @@ describe('StickersModule', () => {
 
     it('selects stickers inline in grid and bulk deletes them via StickerService.bulkDeleteStickers', async () => {
         vi.mocked(StickerService.bulkDeleteStickers).mockResolvedValue({
+            status: 200,
+            ok: true,
             code: 'STICKERS_DELETED',
             deleted_count: 1,
         });
@@ -217,7 +223,11 @@ describe('StickersModule', () => {
             is_owner: false,
             is_installed: false,
         };
-        vi.mocked(StickerService.installPack).mockResolvedValue({ code: 'PACK_INSTALLED' });
+        vi.mocked(StickerService.installPack).mockResolvedValue({
+            status: 200,
+            ok: true,
+            code: 'PACK_INSTALLED',
+        });
 
         renderWithProviders(
             <StickerPackModal isOpen={true} pack={foreignPack} onClose={vi.fn()} />

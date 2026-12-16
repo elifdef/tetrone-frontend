@@ -11,6 +11,7 @@ import SpaceMembersTab from '@/features/space/components/SpaceMembersTab';
 import SpaceInvitesTab from '@/features/space/components/SpaceInvitesTab';
 import CreateSpaceModal from '@/features/space/components/CreateSpaceModal';
 import SpacesPage from '@/pages/SpacesPage';
+import SpacePage from '@/pages/SpacePage';
 import SpaceService from '@/services/space.service';
 import NotificationSettingsService from '@/services/notification.settings.service';
 import type { SpaceData } from '@/types/space';
@@ -393,5 +394,28 @@ describe('Spaces module', () => {
 
         fireEvent.click(screen.getByText('spaces.leave'));
         expect(leaveSpy).toHaveBeenCalledWith('retro_club');
+    });
+
+    it('renders skeletons while SpacesPage and SpacePage are loading', () => {
+        const pendingHandle = {
+            onSuccess: () => pendingHandle,
+            onError: () => pendingHandle,
+            onFinally: () => pendingHandle,
+        };
+        vi.spyOn(SpaceService, 'getSpacesList').mockReturnValue(pendingHandle as never);
+
+        const { container: listContainer } = render(
+            <MemoryRouter>
+                <SpacesPage />
+            </MemoryRouter>
+        );
+        expect(listContainer.querySelectorAll('.react-loading-skeleton').length).toBeGreaterThan(0);
+
+        const { container: pageContainer } = render(
+            <MemoryRouter>
+                <SpacePage isLoading={true} />
+            </MemoryRouter>
+        );
+        expect(pageContainer.querySelectorAll('.react-loading-skeleton').length).toBeGreaterThan(0);
     });
 });

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import InfiniteScrollList from '@common/InfiniteScrollList';
 import PackCard from './PackCard';
+import { StickerPacksGridSkeleton } from '@ui/Skeleton';
 import type { StickerPackItem } from '@/types/sticker';
 
 export interface CatalogTabProps {
@@ -42,6 +43,8 @@ export default function CatalogTab({
             isLoadingMore={isFetchingNextPage}
             hasMore={hasMore}
             onLoadMore={onLoadMore}
+            loadingSkeleton={<StickerPacksGridSkeleton count={6} />}
+            loadMoreSkeleton={<StickerPacksGridSkeleton count={3} />}
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[10px]"
         >
             {packs.map((pack) => (

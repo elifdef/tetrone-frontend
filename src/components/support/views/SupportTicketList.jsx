@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import supportService from '../../../services/support.service';
 import { useDateFormatter } from '../../../hooks/useDateFormatter';
 import Button from '../../ui/Button';
+import { SupportTicketTableRowsSkeleton } from '../../ui/Skeleton';
 
 export default function SupportTicketList({ navigateTo }) {
     const { t } = useTranslation();
@@ -42,16 +43,14 @@ export default function SupportTicketList({ navigateTo }) {
                 </div>
             </div>
 
-            {loading ? (
-                <div className="p-[20px] text-center text-text-muted italic border border-border bg-[rgba(128,128,128,0.02)]">{t('common.loading')}</div>
-            ) : tickets.length === 0 ? (
+            {!loading && tickets.length === 0 ? (
                 <div className="p-[20px] text-center text-text-muted italic border border-border bg-[rgba(128,128,128,0.02)]">{t('support.no_tickets')}</div>
             ) : (
                 <div className="overflow-x-auto">
                     <table className="w-full border-collapse border border-border text-[11px] min-w-[500px]">
                         <thead>
                         <tr>
-                            <th className="border border-border p-[6px_10px] bg-[rgba(128,128,128,0.05)] text-left font-bold text-text-muted w-[50px]">{t('common.id')}</th>
+                            <th className="border border-border p-[6px_10px] bg-[rgba(128,128,128,0.05)] text-left font-bold text-text-muted w-[90px]">{t('common.id')}</th>
                             <th className="border border-border p-[6px_10px] bg-[rgba(128,128,128,0.05)] text-left font-bold text-text-muted">{t('support.field_subject')}</th>
                             <th className="border border-border p-[6px_10px] bg-[rgba(128,128,128,0.05)] text-left font-bold text-text-muted w-[150px]">{t('support.field_category')}</th>
                             <th className="border border-border p-[6px_10px] bg-[rgba(128,128,128,0.05)] text-left font-bold text-text-muted w-[120px]">{t('common.status')}</th>
@@ -59,15 +58,21 @@ export default function SupportTicketList({ navigateTo }) {
                         </tr>
                         </thead>
                         <tbody>
-                        {tickets.map(ticket => (
-                            <tr key={ticket.id} className="hover:bg-bg-hover cursor-pointer transition-colors" onClick={() => navigateTo('ticket_detail', { ticket_id: ticket.id })}>
-                                <td className="border border-border p-[6px_10px]">#{ticket.id}</td>
-                                <td className="border border-border p-[6px_10px]"><strong>{ticket.subject}</strong></td>
-                                <td className="border border-border p-[6px_10px]">{t(`support.cat_${ticket.category}`)}</td>
-                                <td className="border border-border p-[6px_10px]">{getStatusBadge(ticket.status)}</td>
-                                <td className="border border-border p-[6px_10px] text-text-muted">{formatDate(ticket.created_at)}</td>
-                            </tr>
-                        ))}
+                        {loading ? (
+                            <SupportTicketTableRowsSkeleton rows={4} />
+                        ) : (
+                            tickets.map(ticket => (
+                                <tr key={ticket.id} className="hover:bg-bg-hover cursor-pointer transition-colors" onClick={() => navigateTo('ticket_detail', { ticket_id: ticket.id })}>
+                                    <td className="border border-border p-[6px_10px] font-mono text-[10px]" title={ticket.id}>
+                                        #{String(ticket.id).slice(0, 8)}
+                                    </td>
+                                    <td className="border border-border p-[6px_10px]"><strong>{ticket.subject}</strong></td>
+                                    <td className="border border-border p-[6px_10px]">{t(`support.cat_${ticket.category}`)}</td>
+                                    <td className="border border-border p-[6px_10px]">{getStatusBadge(ticket.status)}</td>
+                                    <td className="border border-border p-[6px_10px] text-text-muted">{formatDate(ticket.created_at)}</td>
+                                </tr>
+                            ))
+                        )}
                         </tbody>
                     </table>
                 </div>

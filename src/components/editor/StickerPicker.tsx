@@ -7,6 +7,7 @@ import {
     StickerHoldPreviewOverlay,
 } from '../../features/stickers/components/StickerHoldPreview';
 import StickerMedia from '../../features/stickers/components/StickerMedia';
+import { StickerPickerSkeleton } from '../ui/Skeleton';
 
 export interface PickerStickerItem {
     id: number | string;
@@ -276,9 +277,7 @@ export default function StickerPicker({
                     className="flex-1 overflow-y-auto px-[6px] pb-[6px] bg-bg-box custom-scrollbar"
                 >
                     {isLoading ? (
-                        <div className="h-full flex items-center justify-center text-[11px] text-text-muted italic">
-                            {t('common.loading')}
-                        </div>
+                        <StickerPickerSkeleton compact={compact} />
                     ) : (
                         <>
                             {!isSearching && favorites.length > 0 && (

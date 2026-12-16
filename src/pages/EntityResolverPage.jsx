@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { useLocation, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import EntityService from '@/services/entity.service';
 import ProfilePage from '@/pages/ProfilePage';
 import SpacePage from '@/pages/SpacePage';
 import NotFoundPage from '@/pages/NotFoundPage';
+import { EntityProfileSkeleton, SpacePageSkeleton } from '@/components/ui/Skeleton';
 
 const EntityResolverPage = () =>
 {
     const { handle } = useParams();
+    const location = useLocation();
     const [searchParams] = useSearchParams();
     const inviteToken = searchParams.get('invite');
     const { t } = useTranslation();
@@ -62,11 +64,9 @@ const EntityResolverPage = () =>
 
     if (loading)
     {
-        return (
-            <div className="tetrone-fullscreen-center">
-                <div className="tetrone-loading">{ t('common.loading') }</div>
-            </div>
-        );
+        return location.state?.entityType === 'space'
+            ? <SpacePageSkeleton />
+            : <EntityProfileSkeleton />;
     }
 
     if (entityInfo === 'not_found' || !entityInfo)

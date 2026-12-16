@@ -15,7 +15,7 @@ const reportSchema = z.object({
     details: z.string().max(1000, 'errors.max_length').optional()
 });
 
-export default function ReportModal({isOpen, onClose, targetType, targetId})
+export default function ReportModal({isOpen, onClose, targetType, targetUser})
 {
     const {t} = useTranslation();
     const [reasons, setReasons] = useState([]);
@@ -56,7 +56,7 @@ export default function ReportModal({isOpen, onClose, targetType, targetId})
 
     const onSubmit = (data) =>
     {
-        if (!data.reason || !targetId)
+        if (!data.reason || !targetUser)
         {
             notifyError(t('common.error'));
             return;

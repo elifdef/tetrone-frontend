@@ -5,7 +5,7 @@ import { APP_ENV } from '@/config';
 import '@/i18n';
 import '@/styles/global.css';
 
-if (APP_ENV !== 'dev') {
+if (APP_ENV === 'local') {
     void import('@/utils/react-scan-init').then((module) => {
         module.initScanLogger();
     });

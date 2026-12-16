@@ -39,17 +39,21 @@ export default function IdentitySwitcher({
         <div className="relative shrink-0" ref={ref}>
             <button
                 type="button"
-                className="w-[38px] h-[38px] rounded-[2px] overflow-hidden cursor-pointer hover:ring-[2px] hover:ring-theme-link transition-all border border-border p-0 bg-bg-box"
+                className="w-[38px] h-[38px] overflow-hidden cursor-pointer hover:ring-[2px] hover:ring-theme-link transition-all border border-border p-0 bg-bg-box"
                 onClick={() => setIsOpen(!isOpen)}
                 title={t('editor.write_as')}
             >
-                <Avatar user={currentEntity} className="w-full h-full object-cover" />
+                <Avatar 
+                    type='user'
+                    entity={currentEntity} 
+                    className="w-full h-full object-cover" 
+                />
             </button>
 
             {isOpen && (
                 <div className="absolute top-[42px] left-0 w-[200px] bg-bg-box border border-border shadow-sm flex flex-col py-[2px] z-[100] rounded-[2px]">
                     <div className="px-[8px] py-[4px] text-[10px] font-bold text-text-muted bg-bg-page border-b border-border">
-                        {t('editor.write_as_label')}
+                        {t('editor.write_as_user')}
                     </div>
 
                     <button
@@ -62,7 +66,11 @@ export default function IdentitySwitcher({
                             setIsOpen(false);
                         }}
                     >
-                        <Avatar user={currentUser} className="w-[18px] h-[18px] rounded-[2px] shrink-0 object-cover" />
+                        <Avatar
+                            type='user'
+                            entity={currentUser} 
+                            className="w-[18px] h-[18px] shrink-0 object-cover" 
+                        />
                         <span className="text-[11px] font-bold truncate">
                             {currentUser.first_name || currentUser.username}
                         </span>
@@ -71,7 +79,7 @@ export default function IdentitySwitcher({
                     {ownedSpaces.length > 0 && (
                         <>
                             <div className="px-[8px] py-[4px] mt-[2px] text-[10px] font-bold text-text-muted bg-bg-page border-y border-border">
-                                {t('editor.my_spaces')}
+                                {t('editor.write_as_spaces')}
                             </div>
                             <div className="max-h-[180px] overflow-y-auto flex flex-col">
                                 {ownedSpaces.map((space) => (
@@ -86,7 +94,11 @@ export default function IdentitySwitcher({
                                             setIsOpen(false);
                                         }}
                                     >
-                                        <Avatar user={space} className="w-[18px] h-[18px] rounded-[2px] shrink-0 object-cover" />
+                                        <Avatar 
+                                            type='space'
+                                            entity={space} 
+                                            className="w-[18px] h-[18px] shrink-0 object-cover" 
+                                        />
                                         <span className="text-[11px] font-bold truncate">{space.name}</span>
                                     </button>
                                 ))}

@@ -27,6 +27,7 @@ import ProcessingSkeleton, {
 import type { ApiResponse } from '@/types/api';
 import type { CreatePostPayload, PostAuthor, PostEntity } from '@features/post/types/post';
 import { useTetroneDebug } from '@utils/debug';
+import { FeedSkeleton, PostSkeleton } from '@ui/Skeleton'
 
 export type FeedPostItem = PostEntity;
 
@@ -162,7 +163,7 @@ const {
     },
 });
 
-    const posts = data?.pages.flatMap((page) => page.posts) || [];
+    const posts = data?.pages.flatMap((page) => page.posts ?? []) || [];
 
     const prependPostToFeed = (newPost?: FeedPostItem) => {
         if (!newPost || !newPost.id) return;
@@ -253,6 +254,8 @@ const {
                 onLoadMore={fetchNextPage}
                 error={isError}
                 onRetry={refetch}
+                loadingSkeleton={<FeedSkeleton count={3} />}
+                loadMoreSkeleton={<PostSkeleton />}
                 emptyState={
                     <FeedEmptyState
                         activeTab={activeTab}

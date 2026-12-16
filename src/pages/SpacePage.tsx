@@ -15,6 +15,7 @@ import SpaceService from '@/services/space.service';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import { notifyError, notifySuccess } from '@/components/common/Notify';
+import { SpacePageSkeleton } from '@/components/ui/Skeleton';
 import { SpaceProvider } from '@/context/SpaceContext';
 import { SpaceContext } from '@/context/space-context';
 import type { SpaceData } from '@/types/space';
@@ -197,13 +198,20 @@ const SpacePageLayout = () => {
 };
 
 interface SpacePageProps {
-    initialSpaceData: SpaceData | null;
+    initialSpaceData?: SpaceData | null;
+    isLoading?: boolean;
 }
 
-const SpacePage = ({ initialSpaceData }: SpacePageProps) => (
-    <SpaceProvider initialSpace={initialSpaceData}>
-        <SpacePageLayout />
-    </SpaceProvider>
-);
+const SpacePage = ({ initialSpaceData = null, isLoading = false }: SpacePageProps) => {
+    if (isLoading || !initialSpaceData) {
+        return <SpacePageSkeleton />;
+    }
+
+    return (
+        <SpaceProvider initialSpace={initialSpaceData}>
+            <SpacePageLayout />
+        </SpaceProvider>
+    );
+};
 
 export default SpacePage;

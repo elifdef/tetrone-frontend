@@ -5,6 +5,7 @@ import { notifyError, notifySuccess } from '@/components/common/Notify';
 import Button from '@/components/ui/Button';
 import PrivacyExceptionsModal from './modals/PrivacyExceptionsModal';
 import CustomSelect from '@/components/ui/CustomSelect';
+import { PrivacySettingsSkeleton } from '@/components/ui/Skeleton';
 import { PRIVACY } from '@/config';
 import type {
     PrivacyContextType,
@@ -103,11 +104,7 @@ export default function PrivacySettings() {
     ];
 
     if (isLoading) {
-        return (
-            <div className="text-[11px] text-text-muted italic p-[20px] text-center">
-                {t('common.loading')}
-            </div>
-        );
+        return <PrivacySettingsSkeleton />;
     }
 
     return (

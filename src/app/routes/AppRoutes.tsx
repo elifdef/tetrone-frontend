@@ -19,7 +19,7 @@ import SupportPage from '@/pages/SupportPage';
 import SupportPanelPage from '@/pages/SupportPanelPage';
 import RulesPage from '@/pages/RulesPage';
 import ModerationPage from '@/pages/ModerationPage';
-import AdminUserInfo from '@/components/admin/AdminUserInfo';
+import { AdminUserDetails } from '@features/admin';
 import NotificationsPage from '@/pages/NotificationsPage';
 import ActivityPage from '@pages/ActivityPage';
 import ChatPage from '@pages/ChatPage';
@@ -96,7 +96,14 @@ export default function AppRoutes() {
                         path="/control-panel/users/:username"
                         element={
                             <RoleGuard allowedRoles={[userRole.Admin, userRole.Owner]}>
-                                <AdminUserInfo />
+                                <Route
+                                    path="/control-panel/users/:username"
+                                    element={
+                                        <RoleGuard allowedRoles={[userRole.Admin, userRole.Owner]}>
+                                            <AdminUserDetails />
+                                        </RoleGuard>
+                                    }
+                                />
                             </RoleGuard>
                         }
                     />

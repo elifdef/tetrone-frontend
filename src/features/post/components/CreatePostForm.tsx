@@ -82,7 +82,18 @@ export default function CreatePostForm({
         queryFn: () =>
             new Promise<PickerStickerPack[]>((resolve) => {
                 StickerService.getMyPacks()
-                    .onSuccess((res) => resolve(res.packs || res.data || []))
+                    .onSuccess((res) => {
+                        const rawPacks = res.packs || [];
+                        resolve(
+                            rawPacks.map((pack) => ({
+                                ...pack,
+                                stickers: pack.stickers?.map((s) => ({
+                                    ...s,
+                                    keywords: s.keywords ?? undefined,
+                                })),
+                            }))
+                        );
+                    })
                     .onError((err: unknown) => {
                         console.error(err);
                         resolve([]);

@@ -21,7 +21,7 @@ import type { EditPostModalProps, UpdatePostPayload } from '@features/post/types
 interface GlobalStickerPack {
     id: number;
     title: string;
-    cover_url: string;
+    cover_url: string | null;
 }
 
 const toLocalISOString = (isoString?: string | null): string => {
@@ -114,7 +114,7 @@ export default function EditPostModal({ isOpen, onClose, post, onSaveSuccess }: 
         const delayDebounceFn = setTimeout(() => {
             setIsLoadingPacks(true);
             StickerService.searchGlobalPacks(searchQuery)
-                .onSuccess((res: { packs?: GlobalStickerPack[] }) => setGlobalPacks(res.packs || []))
+                .onSuccess((res) => setGlobalPacks(res.packs || []))
                 .onError((err: unknown) => console.error(err))
                 .onFinally(() => setIsLoadingPacks(false));
         }, 500);
@@ -378,7 +378,7 @@ export default function EditPostModal({ isOpen, onClose, post, onSaveSuccess }: 
                                                         title={pack.title}
                                                     >
                                                         <img
-                                                            src={pack.cover_url}
+                                                            src={pack.cover_url || ''}
                                                             alt={pack.title}
                                                             className="w-full h-auto object-contain"
                                                         />

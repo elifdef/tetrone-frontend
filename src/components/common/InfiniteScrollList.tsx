@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useIntersectionObserver } from '../../hooks/useIntersectionObserver';
 import Button from '../ui/Button';
+import { DefaultListSkeleton } from '../ui/Skeleton';
 
 export interface InfiniteScrollListProps {
     children: ReactNode;
@@ -14,6 +15,8 @@ export interface InfiniteScrollListProps {
     onRetry?: (() => void) | null;
     emptyState?: ReactNode;
     endMessage?: ReactNode;
+    loadingSkeleton?: ReactNode;
+    loadMoreSkeleton?: ReactNode;
     className?: string;
 }
 
@@ -28,13 +31,15 @@ export default function InfiniteScrollList({
     onRetry = null,
     emptyState = null,
     endMessage = null,
+    loadingSkeleton = null,
+    loadMoreSkeleton = null,
     className = 'tetrone-feed-list',
 }: InfiniteScrollListProps) {
     const { t } = useTranslation();
     const loaderRef = useIntersectionObserver(onLoadMore, hasMore, isLoadingMore);
 
     if (isLoadingInitial) {
-        return <div className="tetrone-empty-state">{t('common.loading')}</div>;
+        return <div className={className}>{loadingSkeleton ?? <DefaultListSkeleton />}</div>;
     }
 
     if (error && itemsCount === 0) {
@@ -58,7 +63,7 @@ export default function InfiniteScrollList({
 
             {hasMore && !error && (
                 <div ref={loaderRef} className="tetrone-infinite-scroll-msg">
-                    {isLoadingMore ? `${t('common.loading')}...` : ''}
+                    {isLoadingMore ? (loadMoreSkeleton ?? <DefaultListSkeleton count={1} />) : ''}
                 </div>
             )}
 

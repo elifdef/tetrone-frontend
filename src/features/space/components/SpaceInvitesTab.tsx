@@ -6,6 +6,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import CustomSelect from '@/components/ui/CustomSelect';
 import DateInput from '@/components/ui/DateInput';
+import { DefaultListSkeleton } from '@/components/ui/Skeleton';
 import { notifyError, notifySuccess } from '@/components/common/Notify';
 import type {
     SpaceInviteCreatePayload,
@@ -294,7 +295,7 @@ const SpaceInvitesTab = () => {
 
                 <div className="p-[10px] flex flex-col gap-[8px]">
                     {loading ? (
-                        <div className="text-center text-text-muted py-[20px]">{t('common.loading')}</div>
+                        <DefaultListSkeleton count={3} />
                     ) : invites.length === 0 ? (
                         <div className="text-center text-text-muted py-[20px]">{t('spaces.invites_empty')}</div>
                     ) : (

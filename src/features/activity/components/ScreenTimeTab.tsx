@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import ActivityService from '@features/activity/service/activity.service';
 import { formatScreenTime, getLocalDateString } from '@features/activity/utils/formatScreenTime';
+import { ScreenTimeSkeleton } from '@/components/ui/Skeleton';
 import type { ScreenTimeStats } from '@/types/activity';
 
 const EMPTY_STATS: ScreenTimeStats = {
@@ -89,11 +90,7 @@ export default function ScreenTimeTab({
     }, [selectedDate, stats]);
 
     if (isLoading) {
-        return (
-            <div className="p-[20px] text-center text-text-muted text-[11px] italic">
-                {t('common.loading')}
-            </div>
-        );
+        return <ScreenTimeSkeleton />;
     }
 
     return (

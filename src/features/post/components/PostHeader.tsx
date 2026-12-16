@@ -139,7 +139,11 @@ const PostHeader = <TPost extends PostHeaderPost = PostHeaderPost>({
         <div className="flex flex-col pt-[5px]">
             <div className="border-t border-border pt-[5px] flex items-start max-md:px-[10px] max-md:items-center">
                 <Link to={authorLink} className="shrink-0 mr-[10px]">
-                    <Avatar user={author} className="w-[50px] h-[50px] object-cover block" />
+                    <Avatar
+                        entity={author}
+                        type={authorIsSpace ? 'space' : 'user'}
+                        className="w-[50px] h-[50px] object-cover block"
+                    />
                 </Link>
 
                 <div className="flex flex-col text-[11px] flex-1 min-w-0">

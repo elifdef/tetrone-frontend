@@ -97,6 +97,10 @@
     --rt-inline-code-bg: #ffffff;
     --rt-inline-code-border: #7f9db9;
     --rt-inline-code-text: #000000;
+
+    --skeleton-base: #e2dfd0;
+    --skeleton-highlight: #f4f2e8;
+    --skeleton-noise-opacity: 0.11;
 }
 
 /* =========================================
@@ -196,6 +200,10 @@
     --rt-inline-code-bg: #111111;
     --rt-inline-code-border: #444444;
     --rt-inline-code-text: #ffaa00;
+
+    --skeleton-base: #1d1d1d;
+    --skeleton-highlight: #2e2e2e;
+    --skeleton-noise-opacity: 0.16;
 }
 
 /* =========================================

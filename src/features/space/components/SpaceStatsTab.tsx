@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { SpaceContext } from '@/context/space-context';
 import SpaceService from '@/services/space.service';
 import { notifyError } from '@/components/common/Notify';
+import { SpaceStatsSkeleton } from '@/components/ui/Skeleton';
 import type { SpaceStatsData } from '@/types/space';
 
 interface StatCardProps {
@@ -101,11 +102,7 @@ const SpaceStatsTab = () => {
 
     if (!space) return null;
     if (loading) {
-        return (
-            <div className="p-[20px] text-center text-text-muted bg-bg-box border border-border">
-                {t('common.loading')}
-            </div>
-        );
+        return <SpaceStatsSkeleton />;
     }
     if (!stats) return null;
 

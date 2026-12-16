@@ -15,8 +15,8 @@ import type { StickerItem, StickerPackItem } from '@/types/sticker';
 
 const packSchema = z.object({
     title: z.string().trim().min(2, 'errors.required').max(50, 'errors.max_length'),
-    description: z.string().max(64, 'errors.max_length').default(''),
-    is_published: z.boolean().default(false),
+    description: z.string().max(64, 'errors.max_length'),
+    is_published: z.boolean(),
     cover: z.any().optional(),
     cover_sticker_id: z.union([z.number(), z.string()]).nullable().optional(),
 });

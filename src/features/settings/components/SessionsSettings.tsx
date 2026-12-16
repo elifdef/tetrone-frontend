@@ -6,6 +6,7 @@ import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { useModal } from '@/context/ModalContext';
 import { parseUserAgent } from '@/utils/userAgent';
 import Button from '@/components/ui/Button';
+import { SessionsSettingsSkeleton } from '@/components/ui/Skeleton';
 import type { UserSession } from '../types/settings';
 
 const resolveDisplaySessionTitle = (session: UserSession, browser: string, os: string): string => {
@@ -133,11 +134,7 @@ export default function SessionsSettings() {
     };
 
     if (isLoading) {
-        return (
-            <div className="text-[11px] text-text-muted italic p-[20px] text-center">
-                {t('common.loading')}
-            </div>
-        );
+        return <SessionsSettingsSkeleton />;
     }
 
     const currentSession = sessions.find((s) => s.is_current);

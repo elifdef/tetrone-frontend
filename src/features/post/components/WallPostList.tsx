@@ -37,11 +37,11 @@ export default function WallPostList({
     if (!posts || posts.length === 0) return null;
 
     const isOwner = Boolean(
-        authUser?.id !== undefined &&
-            authUser?.id !== null &&
-            profileUser?.id !== undefined &&
-            profileUser?.id !== null &&
-            authUser.id === profileUser.id
+        authUser?.username !== undefined &&
+            authUser?.username !== null &&
+            profileUser?.username !== undefined &&
+            profileUser?.username !== null &&
+            authUser.username === profileUser.username
     );
 
     return (

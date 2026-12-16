@@ -6,6 +6,7 @@ import StickerService from '@features/stickers/service/sticker.service';
 import StickerMedia from '@features/stickers/components/StickerMedia';
 import { notifyError, notifySuccess } from '@common/Notify';
 import { clearStickerPacksCache } from './StickerPicker';
+import { StickerTooltipSkeleton } from '@ui/Skeleton';
 
 export interface StickerTooltipPackInfo {
     short_name?: string;
@@ -101,9 +102,7 @@ export default function StickerTooltip({
             onMouseLeave={onMouseLeave}
         >
             {isLoading ? (
-                <div className="text-[11px] text-text-muted italic text-center py-[10px]">
-                    {t('common.loading')}
-                </div>
+                <StickerTooltipSkeleton />
             ) : info ? (
                 <div className="flex flex-col gap-[8px]">
                     <div className="flex items-start gap-[8px]">

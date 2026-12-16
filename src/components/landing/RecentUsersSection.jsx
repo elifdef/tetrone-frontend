@@ -47,7 +47,7 @@ export default function RecentUsersSection({ users, isMobile }) {
                 {users.map(user => (
                     <Link
                         to={`/${user.username}`}
-                        key={user.id}
+                        key={user.useraname}
                         className="flex items-center gap-[8px] no-underline text-theme-link text-[11px] hover:underline"
                     >
                         <Avatar

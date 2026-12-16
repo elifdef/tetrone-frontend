@@ -2,6 +2,7 @@ import Input from "../components/ui/Input";
 import Button from "../components/ui/Button";
 import FriendCard from "../components/friends/FriendCard";
 import Tabs from "../components/ui/Tabs";
+import { FriendsListSkeleton } from "../components/ui/Skeleton";
 import { useFriendsLogic } from "../components/friends/hooks/useFriendsLogic";
 
 export default function FriendsPage() {
@@ -49,9 +50,7 @@ export default function FriendsPage() {
 
             <div className="flex flex-col">
                 {loading ? (
-                    <div className="p-[20px] text-center text-text-muted italic bg-bg-box border border-border">
-                        {t('common.loading')}
-                    </div>
+                   <FriendsListSkeleton count={6} />
                 ) : (
                     <>
                         {displayUsers.length === 0 && (

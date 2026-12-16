@@ -5,6 +5,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Tabs from '@/components/ui/Tabs';
+import { SpacesListSkeleton } from '@/components/ui/Skeleton';
 import SpaceService, { type SpaceQueryParams } from '@/services/space.service';
 import CreateSpaceModal from '@/features/space/components/CreateSpaceModal';
 import SpaceListItem from '@/features/space/components/SpaceListItem';
@@ -100,9 +101,7 @@ const SpacesResultsList = ({
     return (
         <div className="flex flex-col gap-[8px]">
             {isLoading ? (
-                <div className="p-[25px] text-center text-text-muted bg-bg-box border border-border">
-                    {t('common.loading')}
-                </div>
+               <SpacesListSkeleton count={5} />
             ) : spaces.length > 0 ? (
                 <>
                     {spaces.map((space) => (

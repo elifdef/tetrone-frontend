@@ -171,7 +171,8 @@ const SpaceMobileHeader = ({ currentTab }: SpaceMobileHeaderProps) => {
 
             <div className="p-[10px] flex items-start gap-[10px]">
                 <Avatar
-                    user={space}
+                    entity={space}
+                    type="space"
                     className="w-[72px] h-[72px] shrink-0 border border-border object-cover block"
                 />
 

@@ -1,10 +1,13 @@
-import Skeleton, { SkeletonTheme } from 'react-loading-skeleton';
-import 'react-loading-skeleton/dist/skeleton.css';
 import { useTranslation } from 'react-i18next';
 import Avatar from '@ui/Avatar';
 import UserDisplayName from '@ui/UserDisplayName';
 import { getMediaCategory } from '@utils/fileTypes';
 import { LikeIcon, CommentIcon, RepostIcon } from '@ui/Icons';
+import {
+    TetroneSkeletonTheme,
+    SkeletonBox as Skeleton,
+    SkeletonNoiseOverlay as AnimatedNoiseOverlay,
+} from '@ui/Skeleton';
 import type { PostAuthor } from '@features/post/types/post';
 
 export type ProcessingSkeletonType = 'post' | 'audio' | 'document' | 'media';
@@ -40,31 +43,6 @@ interface ClassifiedPendingFiles {
     docs: Array<File | PendingFileItem>;
 }
 
-const NOISE_SVG_DATA_URI = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`;
-
-const AnimatedNoiseOverlay = () => (
-    <>
-        <style>{`
-            @keyframes tetrone-static-noise {
-                0% { transform: translate(0, 0); }
-                25% { transform: translate(-8px, 6px); }
-                50% { transform: translate(6px, -8px); }
-                75% { transform: translate(-4px, -6px); }
-                100% { transform: translate(8px, 4px); }
-            }
-        `}</style>
-        <div
-            aria-hidden="true"
-            className="absolute -inset-[16px] opacity-[0.16] pointer-events-none mix-blend-overlay"
-            style={{
-                backgroundImage: NOISE_SVG_DATA_URI,
-                backgroundSize: '160px 160px',
-                animation: 'tetrone-static-noise 0.35s steps(2) infinite',
-            }}
-        />
-    </>
-);
-
 const classifyPendingFiles = (files: Array<File | PendingFileItem> = []): ClassifiedPendingFiles => {
     const visual: Array<File | PendingFileItem> = [];
     const audios: Array<File | PendingFileItem> = [];
@@ -94,11 +72,7 @@ export default function ProcessingSkeleton({
     const showDefaultVisual = !pendingMeta;
 
     return (
-        <SkeletonTheme
-            baseColor="var(--bg-input, #252525)"
-            highlightColor="var(--border-color, #383838)"
-            borderRadius={0}
-        >
+        <TetroneSkeletonTheme>
             {type === 'post' ? (
                 <div className="mt-[10px] first:border-t-0 first:pt-[5px] max-md:mx-[-10px] max-md:border-x-0">
                     <div className="flex flex-col pt-[5px]">
@@ -281,6 +255,6 @@ export default function ProcessingSkeleton({
                     </div>
                 </div>
             )}
-        </SkeletonTheme>
+        </TetroneSkeletonTheme>
     );
 }

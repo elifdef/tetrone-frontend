@@ -131,7 +131,8 @@ const SpaceRightSidebar = ({ currentTab }: SpaceRightSidebarProps) => {
         <div className="flex flex-col gap-[10px]">
             <div className="bg-bg-box border border-border p-[4px] flex flex-col gap-[4px]">
                 <Avatar
-                    user={space}
+                    entity={space}
+                    type="space"
                     className="w-full aspect-square block border border-border object-cover"
                 />
                 {showJoinButton && (

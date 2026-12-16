@@ -6,6 +6,7 @@ import pkg from '../../package.json';
 import publicService from '@services/public.service';
 import { APP_NAME } from '@/config';
 import InfoBox from '@ui/InfoBox';
+import { SkeletonBox } from '@ui/Skeleton';
 
 interface PackageMeta {
     name?: string;
@@ -109,42 +110,53 @@ export default function AboutPage() {
     const { t } = useTranslation();
     usePageTitle(t('about.title'));
 
-    const [backendInfo, setBackendInfo] = useState<BackendInfoState>(() => ({
-        name: t('common.loading'),
-        version: t('common.loading'),
-        codename: t('common.loading'),
-        laravel: t('common.loading'),
-        php: t('common.loading'),
-        services: {},
-    }));
+    const [backendInfo, setBackendInfo] = useState<BackendInfoState | null>(null);
+
+    const skeletonCell = <SkeletonBox width={110} height={10} />;
+
+    const renderStatusCell = (service?: ServiceStatus) => {
+    if (!backendInfo) return skeletonCell;
+    const { value, enabled } = service || { value: t('common.na') };
+    if (enabled === undefined) return value;
+    return (
+        <div className="flex items-center gap-[6px]">
+            <div
+                className={`w-[8px] h-[8px] flex-shrink-0 ${enabled ? 'bg-[#4bb34b]' : 'bg-[#ff3347]'}`}
+                style={{ boxShadow: 'inset 1px 1px 2px rgba(0,0,0,0.4)' }}
+            />
+            {value}
+        </div>
+    );
+};
 
     useEffect(() => {
         const fetchBackendInfo = async () => {
             try {
                 const res = (await publicService.getSystemInfo()) as SystemInfoResponse;
                 const info = res?.about;
-                if (!info) return;
 
                 setBackendInfo({
-                    name: info.name || t('common.na'),
-                    version: info.app_version || t('common.na'),
-                    codename: info.codename || t('common.na'),
-                    laravel: info.laravel_version || t('common.na'),
-                    php: info.php_version || t('common.na'),
-                    services: info.services || {},
+                    name: info?.name || t('common.na'),
+                    version: info?.app_version || t('common.na'),
+                    codename: info?.codename || t('common.na'),
+                    laravel: info?.laravel_version || t('common.na'),
+                    php: info?.php_version || t('common.na'),
+                    services: info?.services || {},
                 });
             } catch {
-                // Fail silently
+                setBackendInfo({
+                    name: t('common.na'),
+                    version: t('common.na'),
+                    codename: t('common.na'),
+                    laravel: t('common.na'),
+                    php: t('common.na'),
+                    services: {},
+                });
             }
         };
 
         fetchBackendInfo();
     }, [t]);
-
-    const dbSvc: ServiceStatus = backendInfo.services.database || { value: t('common.loading') };
-    const redisSvc: ServiceStatus = backendInfo.services.redis || { value: t('common.loading') };
-    const elasticSvc: ServiceStatus = backendInfo.services.elasticsearch || { value: t('common.loading') };
-    const microSvc: ServiceStatus = backendInfo.services.microservice || { value: t('common.loading') };
 
     return (
         <div className="w-full max-w-[800px] mx-auto box-border p-[20px] bg-bg-page border border-border font-tahoma text-[11px] text-text-main max-md:p-[10px]">
@@ -201,11 +213,11 @@ export default function AboutPage() {
 
                 <table className="w-full border-collapse border border-border text-[11px] mb-[15px]">
                     <tbody>
-                        <InfoRow label={t('about.name')}>{backendInfo.name}</InfoRow>
+                        <InfoRow label={t('about.name')}>{backendInfo ? backendInfo.name : skeletonCell}</InfoRow>
 
                         <InfoRow label={t('about.codename')}>
                             <div className="group relative inline-block cursor-help border-b border-dashed border-text-muted">
-                                {backendInfo.codename}
+                                {backendInfo ? backendInfo.codename : skeletonCell}
 
                                 <div className="absolute left-0 bottom-full mb-[5px] hidden group-hover:block w-[280px] z-[50]">
                                     <InfoBox
@@ -216,26 +228,26 @@ export default function AboutPage() {
                             </div>
                         </InfoRow>
 
-                        <InfoRow label={t('about.version')}>
-                            {formatVersionType(backendInfo.version, t)}
-                        </InfoRow>
-                        <InfoRow label={t('about.framework')}>Laravel {backendInfo.laravel}</InfoRow>
-                        <InfoRow label={t('about.php_version')}>{backendInfo.php}</InfoRow>
+                        <InfoRow label={t('about.version')}>{backendInfo ? formatVersionType(backendInfo.version, t) : skeletonCell}</InfoRow>
+                        <InfoRow label={t('about.framework')}>{backendInfo ? `Laravel ${backendInfo.laravel}` : skeletonCell}</InfoRow>
+                        <InfoRow label={t('about.php_version')}>{backendInfo ? backendInfo.php : skeletonCell}</InfoRow>
 
-                        <StatusRow label={t('about.system_db')} service={dbSvc} />
-                        <StatusRow label={t('about.system_redis')} service={redisSvc} />
-                        <StatusRow label={t('about.system_feed_filter')} service={elasticSvc} />
+                        <InfoRow label={t('about.system_db')}>{renderStatusCell(backendInfo?.services.database)}</InfoRow>
+                        <InfoRow label={t('about.system_redis')}>{renderStatusCell(backendInfo?.services.redis)}</InfoRow>
+                        <InfoRow label={t('about.system_feed_filter')}>{renderStatusCell(backendInfo?.services.elasticsearch)}</InfoRow>
 
                         <InfoRow label={t('about.system_microservice')}>
-                            {microSvc.enabled !== undefined ? (
+                            {!backendInfo ? (
+                                skeletonCell
+                            ) : backendInfo.services.microservice?.enabled !== undefined ? (
                                 <div className="flex items-center gap-[6px]">
                                     <div
-                                        className={`w-[8px] h-[8px] flex-shrink-0 ${microSvc.enabled ? 'bg-[#4bb34b]' : 'bg-[#ff3347]'}`}
+                                        className={`w-[8px] h-[8px] flex-shrink-0 ${backendInfo.services.microservice.enabled ? 'bg-[#4bb34b]' : 'bg-[#ff3347]'}`}
                                         style={{ boxShadow: 'inset 1px 1px 2px rgba(0,0,0,0.4)' }}
                                     />
 
                                     <div className="group relative inline-block cursor-help border-b border-dashed border-text-muted">
-                                        {microSvc.value}
+                                        {backendInfo.services.microservice.value}
 
                                         <div className="absolute left-0 bottom-full mb-[5px] hidden group-hover:block w-[280px] z-[50]">
                                             <InfoBox
@@ -246,7 +258,7 @@ export default function AboutPage() {
                                     </div>
                                 </div>
                             ) : (
-                                microSvc.value
+                                backendInfo.services.microservice?.value || t('common.na')
                             )}
                         </InfoRow>
                     </tbody>

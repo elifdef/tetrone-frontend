@@ -2,7 +2,7 @@ export const APP_NAME: string = import.meta.env.VITE_APP_NAME || 'Tetrone';
 export const API_URL: string = import.meta.env.VITE_API_URL || '/v1';
 export const MAX_FILE_SIZE_KB: number = Number(import.meta.env.VITE_MAX_FILE_SIZE_KB) || 10240;
 export const WS_URL: string = import.meta.env.VITE_WS_URL || '';
-export const APP_ENV: string = import.meta.env.VITE_APP_ENV || 'prod';
+export const APP_ENV: string = import.meta.env.VITE_APP_ENV || 'production';
 
 export const userRole = {
     User: 0,

@@ -15,6 +15,7 @@ import InfiniteScrollList from '@common/InfiniteScrollList';
 import EditPostModal from './modals/EditPostModal';
 import ProcessingSkeleton, { type PendingPostMeta } from './content/ProcessingSkeleton';
 import type { PostAuthor } from '@features/post/types/post';
+import { FeedSkeleton, PostSkeleton } from '@ui/Skeleton'
 
 export interface ProfileUserPermissions {
     can_post_on_wall?: boolean;
@@ -167,6 +168,8 @@ export default function UserWall({ profileUser, isOwnProfile = false }: UserWall
                 isLoadingMore={wallData.isLoadingMore}
                 hasMore={wallData.hasMore}
                 onLoadMore={wallData.loadMore}
+                loadingSkeleton={<FeedSkeleton count={3} />}
+                loadMoreSkeleton={<PostSkeleton />}
                 emptyState={
                     !wallData.isCreatingPost && (
                         <div className="text-center text-text-muted p-[30px_20px] text-[13px] w-full box-border bg-bg-box my-[20px] mx-auto max-w-[500px]">

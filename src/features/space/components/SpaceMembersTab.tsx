@@ -6,6 +6,7 @@ import SpaceService, { type SpaceQueryParams } from '@/services/space.service';
 import Button from '@/components/ui/Button';
 import CustomSelect from '@/components/ui/CustomSelect';
 import Input from '@/components/ui/Input';
+import { DefaultListSkeleton } from '@/components/ui/Skeleton';
 import { notifyError, notifySuccess } from '@/components/common/Notify';
 import type { SpaceData, SpaceMemberItem, SpaceRole } from '@/types/space';
 
@@ -259,7 +260,7 @@ const SpaceMembersTab = () => {
 
             <div className="p-[10px] flex flex-col gap-[8px]">
                 {loading ? (
-                    <div className="text-center text-text-muted py-[20px]">{t('common.loading')}</div>
+                    <DefaultListSkeleton count={5} />
                 ) : members.length === 0 ? (
                     <div className="text-center text-text-muted py-[20px]">{t('spaces.list_empty')}</div>
                 ) : (

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import CreateStickerPackModal from './modals/CreateStickerPackModal';
 import StickerPackModal from './modals/StickerPackModal';
 import PackCard from './PackCard';
+import { StickerPacksGridSkeleton } from '@ui/Skeleton';
 import type { StickerPackItem } from '@/types/sticker';
 
 export interface MyPacksTabProps {
@@ -94,8 +95,8 @@ export default function MyPacksTab({
             </div>
 
             {isLoading ? (
-                <div className="py-[30px] text-center text-text-muted italic">
-                    {t('common.loading')}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[10px]">
+                    <StickerPacksGridSkeleton count={6} />
                 </div>
             ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[10px]">

@@ -112,7 +112,7 @@ export default function UserProfileCard({ currentUser, onOpenChat,isPreview = fa
                 isOpen={isReportModalOpen}
                 onClose={() => setIsReportModalOpen(false)}
                 targetType="user"
-                targetId={currentUser.id}
+                targetUser={currentUser}
             />
 
             {avatarPosts.length > 0 && (

@@ -8,19 +8,7 @@ import { BannedScreen } from '@/features/auth/components/BannedScreen';
 import { audioManager } from '@/utils/audioManager';
 import CookieBanner from '@/components/common/CookieBanner';
 import { useScreenTime } from '@/hooks/useScreenTime';
-
-type GlobalServerState = 'offline' | 'error' | 'maintenance' | null;
-
-const GlobalLoading = () => {
-    const { t } = useTranslation();
-    return (
-        <div className="fixed inset-0 flex items-center justify-center bg-bg-page z-[9999]">
-            <div className="p-[20px] text-center text-text-muted italic bg-bg-box border border-border text-[11px] font-tahoma">
-                {t('common.loading')}
-            </div>
-        </div>
-    );
-};
+import { AppShellSkeleton } from '@/components/ui/Skeleton';
 
 interface GlobalErrorScreenProps {
     title: string;
@@ -28,6 +16,7 @@ interface GlobalErrorScreenProps {
     onRetry: () => void;
     showButton?: boolean;
 }
+const GlobalLoading = () => <AppShellSkeleton />;
 
 const GlobalErrorScreen = ({
     title,
@@ -52,20 +41,14 @@ export default function App() {
     useScreenTime(user);
     const { t } = useTranslation();
 
-    const [globalServerState, setGlobalServerState] = useState<GlobalServerState>(null);
+    const [isMaintenance, setIsMaintenance] = useState<boolean>(false);
 
     useEffect(() => {
-        const handleOffline = () => setGlobalServerState('offline');
-        const handleError = () => setGlobalServerState('error');
-        const handleMaintenance = () => setGlobalServerState('maintenance');
+        const handleMaintenance = () => setIsMaintenance(true);
 
-        window.addEventListener('server-offline', handleOffline);
-        window.addEventListener('server-error', handleError);
         window.addEventListener('server-maintenance', handleMaintenance);
 
         return () => {
-            window.removeEventListener('server-offline', handleOffline);
-            window.removeEventListener('server-error', handleError);
             window.removeEventListener('server-maintenance', handleMaintenance);
         };
     }, []);
@@ -86,27 +69,7 @@ export default function App() {
         };
     }, []);
 
-    if (globalServerState === 'offline') {
-        return (
-            <GlobalErrorScreen
-                title={t('code.CRITICAL_SERVER_DOWN')}
-                desc={t('easter_eggs.server_down_desc')}
-                onRetry={() => window.location.reload()}
-            />
-        );
-    }
-
-    if (globalServerState === 'error') {
-        return (
-            <GlobalErrorScreen
-                title={t('code.CRITICAL_SERVER_ERROR')}
-                desc={t('easter_eggs.server_err_desc')}
-                onRetry={() => setGlobalServerState(null)}
-            />
-        );
-    }
-
-    if (globalServerState === 'maintenance') {
+    if (isMaintenance) {
         const desc = t('easter_eggs.server_maintenance_desc', { returnObjects: true });
         const resolvedDesc = Array.isArray(desc)
             ? String(desc[Math.floor(Math.random() * desc.length)] ?? '')
@@ -134,23 +97,34 @@ export default function App() {
         );
     }
 
-    if (user && user.is_banned) return <BannedScreen />;
+    const toaster = (
+        <Toaster
+            position="bottom-left"
+            toastOptions={{
+                className: '!bg-transparent !shadow-none !p-0 !m-0 !max-w-none !border-none',
+                style: {
+                    background: 'transparent',
+                    boxShadow: 'none',
+                    padding: 0,
+                    borderRadius: 0,
+                    border: 'none',
+                },
+            }}
+        />
+    );
+
+    if (user && user.is_banned) {
+        return (
+            <>
+                {toaster}
+                <BannedScreen />
+            </>
+        );
+    }
 
     return (
         <>
-            <Toaster
-                position="bottom-left"
-                toastOptions={{
-                    className: '!bg-transparent !shadow-none !p-0 !m-0 !max-w-none !border-none',
-                    style: {
-                        background: 'transparent',
-                        boxShadow: 'none',
-                        padding: 0,
-                        borderRadius: 0,
-                        border: 'none',
-                    },
-                }}
-            />
+            {toaster}
             <AppRoutes />
             <CookieBanner />
         </>
