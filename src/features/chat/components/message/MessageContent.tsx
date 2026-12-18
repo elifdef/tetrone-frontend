@@ -31,6 +31,25 @@ export default React.memo(function MessageContent({
 
     const onlyStickers = useMemo(() => isOnlyStickers(parsedDoc), [parsedDoc]);
 
+    const hasStatusBadges =
+        showStatusBadges &&
+        (msg.status === 'sending' || Boolean(msg.is_edited) || Boolean(msg.is_pinned));
+
+    const renderBadges = (extraClass: string) => {
+        if (!hasStatusBadges) return null;
+        return (
+            <span className={`inline-flex items-center gap-[4px] text-[10px] text-text-muted ${extraClass}`}>
+                {msg.status === 'sending' && <span>{t('chat.viewer.mod_sending')}</span>}
+                {msg.is_edited && <span>{t('chat.viewer.mod_edited')}</span>}
+                {msg.is_pinned && (
+                    <span className="text-theme-link font-bold">{t('chat.viewer.mod_pinned')}</span>
+                )}
+            </span>
+        );
+    };
+
+    const showInlineBadges = Boolean(parsedDoc && !onlyStickers);
+
     return (
         <>
             {msg.reply_to && (
@@ -55,25 +74,7 @@ export default React.memo(function MessageContent({
                         className={onlyStickers ? 'post-text' : 'post-text inline [&_p]:inline [&_p]:m-0'}
                         limit={100000}
                     />
-                    {showStatusBadges && (
-                        <span
-                            className={`inline-flex items-center gap-[4px] text-[10px] text-text-muted ${
-                                onlyStickers ? 'mt-[2px]' : 'ml-[6px]'
-                            }`}
-                        >
-                            {msg.status === 'sending' && (
-                                <span>{t('chat.viewer.mod_sending')}</span>
-                            )}
-                            {msg.is_edited && (
-                                <span>{t('chat.viewer.mod_edited')}</span>
-                            )}
-                            {msg.is_pinned && (
-                                <span className="text-theme-link font-bold">
-                                    {t('chat.viewer.mod_pinned')}
-                                </span>
-                            )}
-                        </span>
-                    )}
+                    {showInlineBadges && renderBadges('ml-[6px]')}
                 </div>
             )}
 
@@ -86,6 +87,8 @@ export default React.memo(function MessageContent({
                 files={msg.files}
                 activeChat={activeChat}
             />
+
+            {!showInlineBadges && renderBadges('mt-[2px]')}
         </>
     );
 });

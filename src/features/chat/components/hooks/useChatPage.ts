@@ -65,9 +65,6 @@ export function useChatPage() {
     const [currentPage, setCurrentPage] = useState<number>(1);
     const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
     const [hasMoreMessages, setHasMoreMessages] = useState<boolean>(false);
-    const [isBannerVisible, setIsBannerVisible] = useState<boolean>(() => {
-        return localStorage.getItem('tetrone_hide_im_banner') !== 'true';
-    });
 
     const activeChat = useMemo<ChatData | null>(
         () => chats.find((c) => c.slug === activeChatSlug) || null,
@@ -77,6 +74,9 @@ export function useChatPage() {
     const canWrite = useMemo<boolean>(() => {
         if (!activeChat) return false;
         if (activeChat.can_send_message === false) return false;
+        if (activeChat.is_group && activeChat.my_permissions?.send_messages === false) {
+            return false;
+        }
         if (activeChat.target_user?.is_deleted || activeChat.target_user?.is_banned || activeChat.is_blocked) {
             return false;
         }
@@ -88,10 +88,41 @@ export function useChatPage() {
         if (activeChat.target_user?.is_deleted) return t('chat.cannot_write_deleted');
         if (activeChat.target_user?.is_banned) return t('chat.cannot_write_banned');
         if (activeChat.is_blocked) return t('chat.cannot_write_blocked');
+        if (activeChat.is_group && activeChat.my_restricted_until) {
+            return t('chat.cannot_write_restricted');
+        }
+        if (
+            activeChat.is_group &&
+            activeChat.is_locked &&
+            activeChat.my_role !== 'owner' &&
+            activeChat.my_role !== 'admin' &&
+            activeChat.my_role !== 'moderator'
+        ) {
+            return t('chat.cannot_write_locked');
+        }
+        if (activeChat.is_group && activeChat.my_permissions?.send_messages === false) {
+            return t('chat.cannot_write_permissions');
+        }
         return t('chat.cannot_write');
     }, [activeChat, canWrite, t]);
 
     const drafts = useChatDrafts(activeChatSlug);
+
+    const handleChatRemoved = useCallback(
+        (slug: string, reason?: string) => {
+            setOpenedChatSlugs((prev) => prev.filter((s) => s !== slug));
+            if (activeChatSlug === slug) {
+                setSelectedMessageUuids([]);
+                setEditingMessage(null);
+                setReplyingTo(null);
+                setSearchParams({});
+                notifyError(
+                    t(reason === 'banned' ? 'chat.removed_banned' : 'chat.removed_kicked')
+                );
+            }
+        },
+        [activeChatSlug, setSearchParams, t]
+    );
 
     const { typingUsers, handleTyping } = useChatSocket({
         socket,
@@ -101,6 +132,7 @@ export function useChatPage() {
         currentUser,
         setChats,
         setMessagesMap,
+        onChatRemoved: handleChatRemoved,
     });
 
     const listActions = useChatListActions({
@@ -241,11 +273,6 @@ export function useChatPage() {
         });
     }, [chats, messagesMap, searchQuery, t]);
 
-    const handleDismissBanner = useCallback(() => {
-        localStorage.setItem('tetrone_hide_im_banner', 'true');
-        setIsBannerVisible(false);
-    }, []);
-
     const getReplyName = useCallback((): string => {
         if (!replyingTo) return '';
         if (replyingTo.author_type === 'group') return getPlainText(activeChat?.title ?? null);
@@ -316,8 +343,6 @@ export function useChatPage() {
         selectedMessageUuids,
         searchQuery,
         setSearchQuery,
-        isBannerVisible,
-        handleDismissBanner,
         isTyping: Boolean(activeTypingUser),
         typingUser: activeTypingUser,
         onTyping: handleTyping,

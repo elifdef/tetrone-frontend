@@ -2,17 +2,18 @@ import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import ChatService from '@/services/chat.service';
 import Modal from '@components/modals/Modal';
+import RichText from '@common/RichText';
 import Avatar from '@ui/Avatar';
 import Button from '@ui/Button';
 import { GroupIcon } from '@ui/Icons';
-import { getPlainText, toTipTapDoc } from '@/features/chat/components/utils/messageParser';
+import { getPlainText, parseRichText, toTipTapDoc } from '@/features/chat/components/utils/messageParser';
 import { notifySuccess, notifyError } from '@common/Notify';
 import type { ChatData } from '@/types/chat';
 
 export interface ShareToChatModalProps {
     isOpen: boolean;
     onClose: () => void;
-    shareableType: 'post' | 'comment' | 'user' | string;
+    shareableType: 'post' | 'comment' | 'user' | 'space' | 'sticker_pack' | 'chat' | string;
     shareableId: string | number | null | undefined;
     titlePreview?: string;
 }
@@ -32,28 +33,42 @@ export default function ShareToChatModal({
     const [commentText, setCommentText] = useState<string>('');
 
     useEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen) return undefined;
+        let isCancelled = false;
+
         setLoading(true);
         setSearchQuery('');
         setCommentText('');
 
         ChatService.getChats()
             .onSuccess((res) => {
+                if (isCancelled) return;
                 if (Array.isArray(res?.chats)) {
                     setChats(res.chats);
                 }
                 setLoading(false);
             })
             .onError((err) => {
+                if (isCancelled) return;
                 notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
                 setLoading(false);
             });
+
+        return () => {
+            isCancelled = true;
+        };
     }, [isOpen, t]);
 
     const filteredChats = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
         return chats.filter((chat) => {
-            if (!chat.is_saved && (chat.is_blocked || chat.target_user?.is_deleted || chat.target_user?.is_banned)) {
+            if (
+                !chat.is_saved &&
+                (chat.can_send_message === false ||
+                    chat.is_blocked ||
+                    chat.target_user?.is_deleted ||
+                    chat.target_user?.is_banned)
+            ) {
                 return false;
             }
             if (!q) return true;
@@ -69,7 +84,7 @@ export default function ShareToChatModal({
     }, [chats, searchQuery, t]);
 
     const handleSendToChat = (chatSlug: string) => {
-        if (sendingSlug) return;
+        if (sendingSlug || shareableId === null || shareableId === undefined || shareableId === '') return;
         setSendingSlug(chatSlug);
 
         const trimmed = commentText.trim();
@@ -100,6 +115,12 @@ export default function ShareToChatModal({
                 return t('chat.share.type_comment');
             case 'user':
                 return t('chat.share.type_user');
+            case 'space':
+                return t('chat.share.type_space');
+            case 'sticker_pack':
+                return t('chat.share.type_sticker_pack');
+            case 'chat':
+                return t('chat.share.type_chat');
             default:
                 return t('chat.share.title');
         }
@@ -155,12 +176,6 @@ export default function ShareToChatModal({
                     </div>
                 ) : (
                     filteredChats.map((chat) => {
-                        const chatName = chat.is_saved
-                            ? t('chat.saved_messages')
-                            : chat.is_group
-                                ? getPlainText(chat.title)
-                                : `${chat.target_user?.first_name || ''} ${chat.target_user?.last_name || ''}`.trim() || chat.target_user?.username;
-
                         const isSending = sendingSlug === chat.slug;
 
                         return (
@@ -190,7 +205,19 @@ export default function ShareToChatModal({
 
                                     <div className="min-w-0 flex-1">
                                         <div className="text-[11px] font-bold text-text-main truncate">
-                                            {chatName}
+                                            {chat.is_saved ? (
+                                                t('chat.saved_messages')
+                                            ) : chat.is_group ? (
+                                                <RichText
+                                                    text={parseRichText(chat.title)}
+                                                    className="post-text [&_p]:inline [&_p]:m-0"
+                                                    limit={100000}
+                                                />
+                                            ) : (
+                                                `${chat.target_user?.first_name || ''} ${chat.target_user?.last_name || ''}`.trim() ||
+                                                chat.target_user?.username ||
+                                                ''
+                                            )}
                                         </div>
                                         {!chat.is_saved && !chat.is_group && chat.target_user?.username && (
                                             <div className="text-[10px] text-text-muted truncate">
@@ -202,7 +229,7 @@ export default function ShareToChatModal({
 
                                 <Button
                                     variant="primary"
-                                    disabled={Boolean(sendingSlug)}
+                                    disabled={Boolean(sendingSlug) || shareableId === null || shareableId === undefined || shareableId === ''}
                                     onClick={() => handleSendToChat(chat.slug)}
                                     className="shrink-0 text-[10px] px-[10px] py-[4px]"
                                 >

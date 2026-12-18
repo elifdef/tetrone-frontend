@@ -9,6 +9,7 @@ export interface PinnedMessageBannerProps {
     pinnedMessage?: ChatMessageItem | null;
     activeChat: ChatData;
     currentUser: UserData | null | undefined;
+    canUnpin?: boolean;
     onScrollToMessage?: (uuid: string) => void;
     onUnpin: (uuid: string) => void;
 }
@@ -17,6 +18,7 @@ export default function PinnedMessageBanner({
     pinnedMessage,
     activeChat,
     currentUser,
+    canUnpin,
     onScrollToMessage,
     onUnpin,
 }: PinnedMessageBannerProps) {
@@ -29,6 +31,16 @@ export default function PinnedMessageBanner({
         : pinnedMessage.isMine
             ? currentUser?.first_name
             : pinnedMessage.author?.first_name;
+
+    const resolvedCanUnpin =
+        canUnpin ??
+        Boolean(
+            !activeChat.is_group ||
+                pinnedMessage.can_pin ||
+                activeChat.my_permissions?.pin_messages ||
+                activeChat.my_role === 'owner' ||
+                activeChat.my_role === 'admin'
+        );
 
     return (
         <div
@@ -52,16 +64,20 @@ export default function PinnedMessageBanner({
                     </div>
                 </div>
             </div>
-            <button
-                type="button"
-                onClick={(e) => {
-                    e.stopPropagation();
-                    onUnpin(pinnedMessage.uuid);
-                }}
-                className="text-text-muted hover:text-theme-error bg-transparent border-none cursor-pointer flex items-center"
-            >
-                <CloseSvg size={13} />
-            </button>
+            {resolvedCanUnpin && (
+                <button
+                    type="button"
+                    aria-label={t('chat.unpin_message')}
+                    title={t('chat.unpin_message')}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onUnpin(pinnedMessage.uuid);
+                    }}
+                    className="text-text-muted hover:text-theme-error bg-transparent border-none cursor-pointer flex items-center"
+                >
+                    <CloseSvg size={13} />
+                </button>
+            )}
         </div>
     );
 }

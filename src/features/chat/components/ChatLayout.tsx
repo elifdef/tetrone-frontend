@@ -29,8 +29,6 @@ export interface ChatLayoutProps extends Omit<ChatWindowProps, 'activeChat' | 'g
     activeChat: ChatData | null;
     searchQuery: string;
     setSearchQuery: Dispatch<SetStateAction<string>>;
-    isBannerVisible: boolean;
-    handleDismissBanner: () => void;
     handleSelectChat: (slug: string) => void;
     handleBackToInbox: () => void;
     handleCloseChatTab: (e: MouseEvent<HTMLButtonElement>, slug: string) => void;
@@ -61,8 +59,6 @@ export default function ChatLayout(props: ChatLayoutProps) {
         activeChat,
         searchQuery,
         setSearchQuery,
-        isBannerVisible,
-        handleDismissBanner,
         handleSelectChat,
         handleBackToInbox,
         handleCloseChatTab,
@@ -109,32 +105,6 @@ export default function ChatLayout(props: ChatLayoutProps) {
         >
             <div id="im_page_tabs">
                 <div className="flex flex-col">
-                    {!activeChat && isBannerVisible && (
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-[16px] p-[14px_16px] m-[10px_10px_4px_10px] bg-header-bg border border-border">
-                            <div className="shrink-0 w-[150px] h-[112px] sm:w-[176px] sm:h-[132px] overflow-hidden border border-border bg-bg-box flex items-center justify-center">
-                                <img
-                                    src="/icantdrawandigeneratethisingemini.png"
-                                    alt=""
-                                    className="w-full h-full object-cover block"
-                                />
-                            </div>
-
-                            <div className="flex flex-col flex-1 min-w-0">
-                                <div className="font-bold text-[13px] text-theme-link mb-[6px] leading-[1.35]">
-                                    {t('chat.banner.title')}
-                                </div>
-                                <div className="text-[11px] leading-[1.45] text-text-main mb-[10px]">
-                                    {t('chat.banner.text')}
-                                </div>
-                                <div>
-                                    <Button variant="secondary" onClick={handleDismissBanner}>
-                                        {t('chat.banner.close')}
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
                     <ChatTabs
                         openedChats={openedChats}
                         activeChat={activeChat}

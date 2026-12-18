@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import Avatar from '@ui/Avatar';
 import Button from '@ui/Button';
 import SmartEditor from '@components/editor/SmartEditor';
-import { getPlainText } from './utils/messageParser';
+import RichText from '@common/RichText';
+import { getPlainText, hasRichContent, parseRichText } from './utils/messageParser';
 import { GroupIcon } from '@ui/Icons.jsx';
 import ComposerReplyEditBanner from './composer/ComposerReplyEditBanner';
 import type { PendingForwardState } from './composer/ComposerReplyEditBanner';
@@ -72,6 +73,11 @@ export default function ChatComposer({
         isInitialMountRef.current = true;
     }, [activeChatSlug, editingMessage?.uuid, editorResetKey]);
 
+    const canSend =
+        hasRichContent(text) ||
+        (files?.length ?? 0) > 0 ||
+        (pendingForward?.messageUuids?.length ?? 0) > 0;
+
     return (
         <div className="p-[10px_12px] bg-header-bg">
             <ComposerReplyEditBanner
@@ -115,11 +121,20 @@ export default function ChatComposer({
 
                 <div className="flex-1 flex flex-col min-w-0">
                     {canSendAsGroup && (
-                        <div className="flex items-center justify-between mb-[4px] text-[10px] text-text-muted">
-                            <span>
-                                {sendAsGroup
-                                    ? `${t('chat.composer.writing_as_group')}: ${getPlainText(activeChat?.title)}`
-                                    : `${t('chat.composer.writing_as_user')}: ${myself?.first_name} (@${myself?.username})`}
+                        <div className="flex items-center justify-between mb-[4px] text-[10px] text-text-muted gap-[8px]">
+                            <span className="inline-flex items-center gap-[4px] min-w-0 truncate">
+                                {sendAsGroup ? (
+                                    <>
+                                        <span>{t('chat.composer.writing_as_group')}:</span>
+                                        <RichText
+                                            text={parseRichText(activeChat?.title)}
+                                            className="post-text [&_p]:inline [&_p]:m-0"
+                                            limit={100000}
+                                        />
+                                    </>
+                                ) : (
+                                    `${t('chat.composer.writing_as_user')}: ${myself?.first_name || ''} (@${myself?.username || ''})`
+                                )}
                             </span>
                             <button
                                 type="button"
@@ -147,7 +162,7 @@ export default function ChatComposer({
                                     }
                                 }
 
-                                if (currentPlain !== prevPlain || JSON.stringify(val) !== JSON.stringify(text)) {
+                                if (currentPlain !== prevPlain) {
                                     onTyping?.();
                                 }
                             }}
@@ -163,7 +178,7 @@ export default function ChatComposer({
                     </div>
 
                     <div className="flex items-center justify-between flex-wrap gap-[8px] mt-[8px]">
-                        <Button variant="primary" onClick={handleSend}>
+                        <Button variant="primary" onClick={handleSend} disabled={!canSend}>
                             {t('chat.composer.send')}
                         </Button>
 
@@ -180,6 +195,10 @@ export default function ChatComposer({
                         alt=""
                         className="w-[36px] h-[36px] object-cover border border-border shrink-0 hidden sm:block"
                     />
+                ) : activeChat?.is_group ? (
+                    <div className="w-[36px] h-[36px] bg-bg-page border border-border hidden sm:flex items-center justify-center text-text-muted shrink-0">
+                        <GroupIcon size={18} />
+                    </div>
                 ) : (
                     <Avatar
                         user={targetUser}

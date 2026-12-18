@@ -1,6 +1,7 @@
 import fetchClient from '../api/client';
 import type { ApiRequestHandle } from '@/types/api';
 import type {
+    BannedMembersResponse,
     ChatDeleteResponse,
     ChatForwardResponse,
     ChatImportantMessageResponse,
@@ -8,14 +9,20 @@ import type {
     ChatListResponse,
     ChatMessageResponse,
     ChatMessagesResponse,
+    ChatPermissionsData,
+    ChatPermissionsOverride,
     ChatPinMessageResponse,
     ChatRoleValue,
     GroupInfoUpdatedResponse,
     GroupMemberInvitedResponse,
     GroupMemberKickedResponse,
     GroupMemberRoleUpdatedResponse,
+    GroupMemberUnbannedResponse,
+    GroupUpdatedResponse,
 } from '@/types/chat';
 import type { TipTapDoc } from '@/types/user';
+
+export type { BannedMembersResponse, GroupMemberUnbannedResponse, GroupUpdatedResponse };
 
 export interface UploadableChatFile {
     rawFile?: File;
@@ -316,11 +323,128 @@ const ChatService = {
         );
     },
 
+    updateGroupAvatar: (slug: string, avatarFile: File): ApiRequestHandle<GroupUpdatedResponse> => {
+        const formData = new FormData();
+        formData.append('avatar', avatarFile);
+
+        return fetchClient<GroupUpdatedResponse>(`/chat/${encodeURIComponent(slug)}/group/avatar`, {
+            method: 'POST',
+            body: formData,
+        });
+    },
+
+    deleteGroupAvatar: (slug: string): ApiRequestHandle<GroupUpdatedResponse> => {
+        return fetchClient<GroupUpdatedResponse>(`/chat/${encodeURIComponent(slug)}/group/avatar`, {
+            method: 'DELETE',
+        });
+    },
+
+    updateGroupPermissions: (
+        slug: string,
+        permissions: ChatPermissionsData
+    ): ApiRequestHandle<GroupUpdatedResponse> => {
+        return fetchClient<GroupUpdatedResponse>(`/chat/${encodeURIComponent(slug)}/group/permissions`, {
+            method: 'PUT',
+            body: { permissions },
+        });
+    },
+
+    updateGroupLock: (slug: string, isLocked: boolean): ApiRequestHandle<GroupUpdatedResponse> => {
+        return fetchClient<GroupUpdatedResponse>(`/chat/${encodeURIComponent(slug)}/group/lock`, {
+            method: 'PUT',
+            body: { is_locked: isLocked },
+        });
+    },
+
+    updateSlowMode: (slug: string, seconds: number): ApiRequestHandle<GroupUpdatedResponse> => {
+        return fetchClient<GroupUpdatedResponse>(`/chat/${encodeURIComponent(slug)}/group/slow-mode`, {
+            method: 'PUT',
+            body: { slow_mode_seconds: seconds },
+        });
+    },
+
+    transferOwnership: (slug: string, username: string): ApiRequestHandle<GroupUpdatedResponse> => {
+        return fetchClient<GroupUpdatedResponse>(
+            `/chat/${encodeURIComponent(slug)}/group/transfer-ownership`,
+            {
+                method: 'POST',
+                body: { username },
+            }
+        );
+    },
+
+    updateMemberCustomTitle: (
+        slug: string,
+        username: string,
+        customTitle: string | null
+    ): ApiRequestHandle<GroupUpdatedResponse> => {
+        return fetchClient<GroupUpdatedResponse>(
+            `/chat/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/title`,
+            {
+                method: 'PUT',
+                body: { custom_title: customTitle },
+            }
+        );
+    },
+
+    restrictGroupMember: (
+        slug: string,
+        username: string,
+        duration: string | null,
+        permissionsOverride: ChatPermissionsOverride | null
+    ): ApiRequestHandle<GroupUpdatedResponse> => {
+        return fetchClient<GroupUpdatedResponse>(
+            `/chat/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/restrict`,
+            {
+                method: 'PUT',
+                body: {
+                    duration,
+                    permissions_override: permissionsOverride,
+                },
+            }
+        );
+    },
+
     kickGroupMember: (slug: string, username: string): ApiRequestHandle<GroupMemberKickedResponse> => {
         return fetchClient<GroupMemberKickedResponse>(
             `/chat/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}`,
             {
                 method: 'DELETE',
+            }
+        );
+    },
+
+    banGroupMember: (
+        slug: string,
+        username: string,
+        reason: string | null = null
+    ): ApiRequestHandle<GroupUpdatedResponse> => {
+        return fetchClient<GroupUpdatedResponse>(
+            `/chat/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/ban`,
+            {
+                method: 'POST',
+                body: { reason },
+            }
+        );
+    },
+
+    unbanGroupMember: (
+        slug: string,
+        username: string
+    ): ApiRequestHandle<GroupMemberUnbannedResponse> => {
+        return fetchClient<GroupMemberUnbannedResponse>(
+            `/chat/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/ban`,
+            {
+                method: 'DELETE',
+            }
+        );
+    },
+
+    getBannedGroupMembers: (slug: string): ApiRequestHandle<BannedMembersResponse> => {
+        return fetchClient<BannedMembersResponse>(
+            `/chat/${encodeURIComponent(slug)}/members/banned`,
+            {
+                method: 'GET',
             }
         );
     },

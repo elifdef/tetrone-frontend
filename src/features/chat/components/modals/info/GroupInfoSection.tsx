@@ -3,41 +3,45 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import Avatar from '@ui/Avatar';
 import Button from '@ui/Button';
-import { CloseIcon } from '@ui/Icons';
-import SmartEditor from '@components/editor/SmartEditor';
+import { CloseIcon, GroupIcon } from '@ui/Icons';
 import RichText from '@common/RichText';
 import userService from '@/services/user.service';
 import { parseRichText } from '../../utils/messageParser';
 import type { ChatData, ChatRoleValue } from '@/types/chat';
 import type { TipTapDoc, UserData } from '@/types/user';
 
-const GroupPlaceholderSvg = () => (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-);
-
 export interface GroupInfoSectionProps {
     chat: ChatData;
     currentUser: UserData | null | undefined;
     friendsList?: UserData[];
-    onUpdateGroupInfo?: (title: TipTapDoc | string | null, description: TipTapDoc | string | null) => void;
+    onOpenSettings?: () => void;
     onInviteMember?: (username: string, invitedUser?: UserData) => void;
+    onUpdateGroupInfo?: (title: TipTapDoc | string | null, description: TipTapDoc | string | null) => void;
     onUpdateMemberRole?: (username: string, role: ChatRoleValue) => void;
     onKickMember?: (username: string) => void;
+    onClose?: () => void;
+}
+
+const GearSvg = () => (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+);
+
+function isFutureIsoDate(value?: string | null): boolean {
+    if (!value) return false;
+    const timestamp = Date.parse(value);
+    return !Number.isNaN(timestamp) && timestamp > Date.now();
 }
 
 export default function GroupInfoSection({
     chat,
     currentUser,
     friendsList = [],
-    onUpdateGroupInfo,
+    onOpenSettings,
     onInviteMember,
-    onUpdateMemberRole,
-    onKickMember,
+    onClose,
 }: GroupInfoSectionProps) {
     const { t } = useTranslation();
     const [inviteUsername, setInviteUsername] = useState<string>('');
@@ -45,18 +49,33 @@ export default function GroupInfoSection({
     const [remoteUsers, setRemoteUsers] = useState<UserData[]>([]);
     const [isSearchingUsers, setIsSearchingUsers] = useState<boolean>(false);
     const [isInvitePanelOpen, setIsInvitePanelOpen] = useState<boolean>(false);
-    const [groupTitle, setGroupTitle] = useState<TipTapDoc | null>(() => parseRichText(chat?.title));
-    const [groupDesc, setGroupDesc] = useState<TipTapDoc | null>(() => parseRichText(chat?.description));
 
     const currentUsername = currentUser?.username ?? null;
 
-    const isGroupAdmin = useMemo(() => {
-        if (!currentUsername) return false;
-        if (chat.owner_username === currentUsername) return true;
-        return (chat.participants || []).some(
-            (p) => p.user?.username === currentUsername && (p.role === 'owner' || p.role === 'admin')
-        );
-    }, [chat.owner_username, chat.participants, currentUsername]);
+    useEffect(() => {
+        setInviteUsername('');
+        setMemberSearch('');
+        setRemoteUsers([]);
+        setIsSearchingUsers(false);
+        setIsInvitePanelOpen(false);
+    }, [chat.slug]);
+
+    const currentRole: ChatRoleValue | null = useMemo(() => {
+        if (chat.my_role) return chat.my_role;
+        if (!currentUsername) return null;
+        if (chat.owner_username === currentUsername) return 'owner';
+        const match = (chat.participants || []).find((p) => p.user?.username === currentUsername);
+        return match?.role ?? null;
+    }, [chat.my_role, chat.owner_username, chat.participants, currentUsername]);
+
+    const isGroupAdmin = currentRole === 'owner' || currentRole === 'admin';
+    const isStaff = isGroupAdmin || currentRole === 'moderator';
+    const canOpenSettings = Boolean(
+        onOpenSettings && (isStaff || chat.my_permissions?.change_info)
+    );
+    const canInvite = Boolean(
+        onInviteMember && (isGroupAdmin || chat.my_permissions?.add_members)
+    );
 
     const participantUsernames = useMemo(() => {
         const set = new Set<string>();
@@ -69,7 +88,7 @@ export default function GroupInfoSection({
     }, [chat.participants]);
 
     useEffect(() => {
-        if (!isInvitePanelOpen) return undefined;
+        if (!isInvitePanelOpen || !canInvite) return undefined;
         const query = memberSearch.trim();
         if (query.length < 2) {
             setRemoteUsers([]);
@@ -100,7 +119,7 @@ export default function GroupInfoSection({
             isCancelled = true;
             clearTimeout(timer);
         };
-    }, [memberSearch, isInvitePanelOpen]);
+    }, [memberSearch, isInvitePanelOpen, canInvite]);
 
     const availableFriendsToInvite = useMemo(
         () =>
@@ -134,10 +153,6 @@ export default function GroupInfoSection({
         });
     }, [availableFriendsToInvite, remoteUsers, participantUsernames, memberSearch]);
 
-    const handleSaveGroupInfo = () => {
-        onUpdateGroupInfo?.(groupTitle, groupDesc);
-    };
-
     const handleInviteSelectedFriend = () => {
         if (!inviteUsername) return;
         const targetUser = availableFriendsToInvite.find((f) => f.username === inviteUsername);
@@ -150,56 +165,51 @@ export default function GroupInfoSection({
         onInviteMember?.(targetUser.username, targetUser);
     };
 
+    const getRoleLabel = (role: ChatRoleValue): string => {
+        switch (role) {
+            case 'owner':
+                return t('chat.roles.owner');
+            case 'admin':
+                return t('chat.roles.admin');
+            case 'moderator':
+                return t('chat.roles.moderator');
+            default:
+                return t('chat.roles.member');
+        }
+    };
+
     return (
         <div className="flex flex-col gap-[15px]">
-            <div className="flex flex-col items-center p-[15px] bg-bg-page border border-border">
+            <div className="relative flex flex-col items-center p-[15px] bg-bg-page border border-border">
+                {canOpenSettings && (
+                    <button
+                        type="button"
+                        onClick={onOpenSettings}
+                        title={t('chat.settings.open')}
+                        aria-label={t('chat.settings.open')}
+                        className="absolute top-[10px] right-[10px] p-[5px] bg-bg-box border border-border text-text-muted hover:text-theme-link hover:border-theme-link cursor-pointer flex items-center justify-center transition-colors"
+                    >
+                        <GearSvg />
+                    </button>
+                )}
+
                 <div className="w-[60px] h-[60px] rounded-full bg-input-bg border border-border mb-[10px] flex items-center justify-center text-text-muted overflow-hidden">
                     {chat.avatar ? (
                         <img src={chat.avatar} alt="" className="w-full h-full object-cover" />
                     ) : (
-                        <GroupPlaceholderSvg />
+                        <GroupIcon size={24} />
                     )}
                 </div>
 
-                {isGroupAdmin ? (
-                    <div className="w-full flex flex-col gap-[10px]">
-                        <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
-                            {t('chat.info_modal.group_title')}
-                        </div>
-                        <div className="border border-input-border bg-input-bg focus-within:border-theme-link transition-colors">
-                            <SmartEditor
-                                key={`group_title_${chat.slug}`}
-                                className="min-h-[40px] text-[12px] outline-none"
-                                value={groupTitle}
-                                onChange={setGroupTitle}
-                            />
-                        </div>
-
-                        <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider mt-[5px]">
-                            {t('chat.info_modal.group_desc')}
-                        </div>
-                        <div className="border border-input-border bg-input-bg focus-within:border-theme-link transition-colors">
-                            <SmartEditor
-                                key={`group_desc_${chat.slug}`}
-                                className="min-h-[60px] text-[12px] outline-none"
-                                value={groupDesc}
-                                onChange={setGroupDesc}
-                            />
-                        </div>
-
-                        <Button variant="primary" onClick={handleSaveGroupInfo} className="mt-[5px]">
-                            {t('chat.actions.save')}
-                        </Button>
+                <div className="text-center max-w-full">
+                    <div className="font-bold text-[14px] text-theme-link mb-[5px]">
+                        <RichText
+                            text={parseRichText(chat.title)}
+                            className="post-text [&_p]:inline [&_p]:m-0"
+                            limit={100000}
+                        />
                     </div>
-                ) : (
-                    <div className="text-center">
-                        <div className="font-bold text-[14px] text-theme-link mb-[5px]">
-                            <RichText
-                                text={parseRichText(chat.title)}
-                                className="post-text [&_p]:inline [&_p]:m-0"
-                                limit={100000}
-                            />
-                        </div>
+                    {chat.description && (
                         <div className="text-[11px] text-text-main">
                             <RichText
                                 text={parseRichText(chat.description)}
@@ -207,8 +217,22 @@ export default function GroupInfoSection({
                                 limit={100000}
                             />
                         </div>
-                    </div>
-                )}
+                    )}
+                    {(chat.is_locked || (chat.slow_mode_seconds ?? 0) > 0) && (
+                        <div className="flex items-center justify-center gap-[6px] mt-[8px] flex-wrap">
+                            {chat.is_locked && (
+                                <span className="px-[6px] py-[1px] text-[9px] bg-bg-box border border-border text-theme-error">
+                                    {t('chat.settings.group_locked_badge')}
+                                </span>
+                            )}
+                            {(chat.slow_mode_seconds ?? 0) > 0 && (
+                                <span className="px-[6px] py-[1px] text-[9px] bg-bg-box border border-border text-text-muted">
+                                    {t('chat.settings.slow_mode_badge', { seconds: chat.slow_mode_seconds })}
+                                </span>
+                            )}
+                        </div>
+                    )}
+                </div>
             </div>
 
             <div className="border border-border">
@@ -217,7 +241,7 @@ export default function GroupInfoSection({
                         {t('chat.info_modal.participants')} ({chat.participants_count})
                     </span>
 
-                    {isGroupAdmin && (
+                    {canInvite && (
                         <div className="flex items-center gap-[6px] flex-wrap">
                             {availableFriendsToInvite.length > 0 && (
                                 <>
@@ -254,7 +278,7 @@ export default function GroupInfoSection({
                     )}
                 </div>
 
-                {isGroupAdmin && isInvitePanelOpen && (
+                {canInvite && isInvitePanelOpen && (
                     <div className="p-[10px_15px] border-b border-border bg-bg-page flex flex-col gap-[8px]">
                         <div className="relative flex items-center border border-border bg-input-bg focus-within:border-theme-link">
                             <input
@@ -269,6 +293,7 @@ export default function GroupInfoSection({
                                     type="button"
                                     onClick={() => setMemberSearch('')}
                                     title={t('action.close')}
+                                    aria-label={t('action.close')}
                                     className="absolute right-[6px] bg-transparent border-none p-0 text-text-muted hover:text-theme-link flex items-center justify-center cursor-pointer"
                                 >
                                     <CloseIcon width={11} height={11} />
@@ -320,59 +345,47 @@ export default function GroupInfoSection({
                     </div>
                 )}
 
-                <div className="flex flex-col max-h-[200px] overflow-y-auto custom-scrollbar bg-bg-box">
+                <div className="flex flex-col max-h-[240px] overflow-y-auto custom-scrollbar bg-bg-box">
                     {(chat.participants || []).map((p) => {
                         if (!p.user) return null;
                         const participantUsername = p.user.username;
+                        const isRestricted = isFutureIsoDate(p.restricted_until);
+
                         return (
                             <div
                                 key={participantUsername}
-                                className="flex justify-between items-center p-[8px_15px] border-b border-border last:border-b-0 hover:bg-bg-page"
+                                className="flex justify-between items-center gap-[8px] p-[8px_15px] border-b border-border last:border-b-0 hover:bg-bg-page"
                             >
-                                <div className="flex items-center gap-[10px]">
+                                <div className="flex items-center gap-[10px] min-w-0">
                                     <Avatar
                                         user={p.user}
-                                        className="w-[30px] h-[30px] object-cover border border-border"
+                                        className="w-[30px] h-[30px] object-cover border border-border shrink-0"
                                     />
-                                    <div className="flex flex-col">
-                                        <Link
-                                            to={`/${participantUsername}`}
-                                            className="font-bold text-theme-link hover:underline leading-tight"
-                                        >
-                                            {p.user.first_name || participantUsername} {p.user.last_name || ''}
-                                        </Link>
+                                    <div className="flex flex-col min-w-0">
+                                        <div className="flex items-center gap-[5px] flex-wrap">
+                                            <Link
+                                                to={`/${participantUsername}`}
+                                                onClick={() => onClose?.()}
+                                                className="font-bold text-theme-link hover:underline leading-tight truncate"
+                                            >
+                                                {p.user.first_name || participantUsername} {p.user.last_name || ''}
+                                            </Link>
+                                            {p.custom_title && (
+                                                <span className="text-[9px] px-[4px] py-[0.5px] bg-bg-page border border-border text-text-muted">
+                                                    {p.custom_title}
+                                                </span>
+                                            )}
+                                            {isRestricted && (
+                                                <span className="text-[9px] px-[4px] py-[0.5px] bg-bg-page border border-border text-theme-error">
+                                                    {t('chat.settings.restricted_badge')}
+                                                </span>
+                                            )}
+                                        </div>
                                         <span className="text-[10px] text-text-muted leading-tight mt-[2px]">
-                                            {p.role === 'owner'
-                                                ? t('chat.roles.owner')
-                                                : p.role === 'admin'
-                                                  ? t('chat.roles.admin')
-                                                  : t('chat.roles.member')}
+                                            {getRoleLabel(p.role)}
                                         </span>
                                     </div>
                                 </div>
-
-                                {isGroupAdmin && participantUsername !== currentUsername && (
-                                    <div className="flex items-center gap-[8px]">
-                                        <select
-                                            value={p.role}
-                                            onChange={(e) =>
-                                                onUpdateMemberRole?.(participantUsername, e.target.value as ChatRoleValue)
-                                            }
-                                            className="px-[4px] py-[2px] text-[10px] bg-bg-box border border-border text-text-main"
-                                        >
-                                            <option value="member">{t('chat.roles.member')}</option>
-                                            <option value="admin">{t('chat.roles.admin')}</option>
-                                            <option value="owner">{t('chat.roles.owner')}</option>
-                                        </select>
-                                        <Button
-                                            variant="danger"
-                                            onClick={() => onKickMember?.(participantUsername)}
-                                            className="px-[8px] py-[2px] text-[10px]"
-                                        >
-                                            {t('chat.info_modal.kick')}
-                                        </Button>
-                                    </div>
-                                )}
                             </div>
                         );
                     })}

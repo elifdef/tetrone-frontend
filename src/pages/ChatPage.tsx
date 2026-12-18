@@ -1,9 +1,15 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useChatPage } from '@/features/chat/components/hooks/useChatPage';
 import ChatLayout from '@/features/chat/components/ChatLayout';
 import ChatInfoModal from '@/features/chat/components/ChatInfoModal';
+
+const HIGHLIGHT_CLASSES = [
+    'bg-[rgba(91,155,213,0.3)]',
+    'transition-colors',
+    'duration-[2000ms]',
+] as const;
 
 export default function ChatPage() {
     const { t } = useTranslation();
@@ -11,25 +17,51 @@ export default function ChatPage() {
 
     const { layoutProps } = useChatPage();
     const [isInfoOpen, setIsInfoOpen] = useState<boolean>(false);
+    const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const highlightedElRef = useRef<HTMLElement | null>(null);
+
+    const activeChatSlug = layoutProps.activeChat?.slug ?? null;
+
+    useEffect(() => {
+        setIsInfoOpen(false);
+    }, [activeChatSlug]);
+
+    useEffect(() => {
+        return () => {
+            if (highlightTimerRef.current) {
+                clearTimeout(highlightTimerRef.current);
+            }
+            if (highlightedElRef.current) {
+                highlightedElRef.current.classList.remove(...HIGHLIGHT_CLASSES);
+            }
+        };
+    }, []);
 
     const handleScrollToMessage = useCallback((uuid: string) => {
         const el = document.getElementById(`msg2-${uuid}`);
-
         if (!el) return;
+
+        if (highlightTimerRef.current) {
+            clearTimeout(highlightTimerRef.current);
+        }
+        if (highlightedElRef.current) {
+            highlightedElRef.current.classList.remove(...HIGHLIGHT_CLASSES);
+        }
 
         el.scrollIntoView({
             behavior: 'smooth',
             block: 'center',
         });
 
-        el.classList.add(
-            'bg-[rgba(91,155,213,0.3)]',
-            'transition-colors',
-            'duration-[2000ms]'
-        );
+        el.classList.add(...HIGHLIGHT_CLASSES);
+        highlightedElRef.current = el;
 
-        setTimeout(() => {
-            el.classList.remove('bg-[rgba(91,155,213,0.3)]');
+        highlightTimerRef.current = setTimeout(() => {
+            el.classList.remove(...HIGHLIGHT_CLASSES);
+            if (highlightedElRef.current === el) {
+                highlightedElRef.current = null;
+            }
+            highlightTimerRef.current = null;
         }, 2000);
     }, []);
 
@@ -64,9 +96,9 @@ export default function ChatPage() {
                         setIsInfoOpen(false);
                     }}
                     onBlockUser={() => {
-                        const targetUsername = layoutProps.activeChat?.target_user?.username;
-                        if (targetUsername) {
-                            layoutProps.handleBlockUser(targetUsername);
+                        const targetUser = layoutProps.activeChat?.target_user;
+                        if (targetUser?.username && !targetUser.is_deleted) {
+                            layoutProps.handleBlockUser(targetUser.username);
                         }
                         setIsInfoOpen(false);
                     }}

@@ -40,7 +40,13 @@ export const getAttachmentBadges = (
                 ? 'chat.badges.forwarded_comment'
                 : shareType === 'user'
                   ? 'chat.badges.shared_profile'
-                  : 'chat.badges.forwarded_post';
+                  : shareType === 'space'
+                    ? 'chat.badges.shared_space'
+                    : shareType === 'sticker_pack'
+                      ? 'chat.badges.shared_sticker_pack'
+                      : shareType === 'chat'
+                        ? 'chat.badges.shared_chat'
+                        : 'chat.badges.forwarded_post';
         badges.push({
             key: `share_${shareType}`,
             label: t(labelKey),

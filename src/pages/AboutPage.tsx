@@ -251,8 +251,8 @@ export default function AboutPage() {
 
                                         <div className="absolute left-0 bottom-full mb-[5px] hidden group-hover:block w-[280px] z-[50]">
                                             <InfoBox
-                                                title={t('easter_eggs.dottore_title')}
-                                                text={t('easter_eggs.info_dottore')}
+                                                title={t('easter_eggs.ws_title')}
+                                                text={t('easter_eggs.ws_info')}
                                             />
                                         </div>
                                     </div>

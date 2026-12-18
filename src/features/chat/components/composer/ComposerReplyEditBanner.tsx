@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import RichText from '@common/RichText';
-import { parseRichText, getPlainText } from '../utils/messageParser';
+import { parseRichText, getPlainText, hasRichContent } from '../utils/messageParser';
 import type { ChatMessageItem, PendingForwardState, SharedEntityData } from '@/types/chat';
 import type { TipTapDoc } from '@/types/tiptap';
 import type { UserData } from '@/types/user';
@@ -73,10 +73,10 @@ export default function ComposerReplyEditBanner({
     if (hasForward && pendingForward) {
         const count = pendingForward.messageUuids.length;
         const firstItem = pendingForward.items?.[0];
-        const previewText = firstItem
-            ? (getPlainText(firstItem.text) ||
-                getShareablePreview(firstItem.shareable, t) ||
-                (firstItem.files?.length ? `[${firstItem.files[0].name || 'File'}]` : ''))
+        const firstHasRich = hasRichContent(firstItem?.text);
+        const fallbackLabel = firstItem
+            ? (getShareablePreview(firstItem.shareable, t) ||
+                (firstItem.files?.length ? `[${firstItem.files[0].name || t('chat.badges.file')}]` : ''))
             : '';
 
         return (
@@ -85,12 +85,24 @@ export default function ComposerReplyEditBanner({
                     <span className="font-bold text-theme-link shrink-0">
                         {t('chat.composer.forwarding_count', { count })}:
                     </span>
-                    {previewText && (
-                        <span className="text-text-muted truncate">{previewText}</span>
+                    {firstHasRich ? (
+                        <div className="text-text-muted truncate">
+                            <RichText
+                                text={parseRichText(firstItem?.text)}
+                                className="post-text [&_p]:inline [&_p]:m-0"
+                                limit={100000}
+                            />
+                        </div>
+                    ) : (
+                        fallbackLabel && (
+                            <span className="text-text-muted truncate">{fallbackLabel}</span>
+                        )
                     )}
                 </div>
                 <button
                     type="button"
+                    title={t('chat.composer.cancel')}
+                    aria-label={t('chat.composer.cancel')}
                     onClick={onCancel}
                     className="text-[11px] text-text-muted hover:text-theme-error bg-transparent border-none cursor-pointer shrink-0 flex items-center"
                 >
@@ -102,6 +114,7 @@ export default function ComposerReplyEditBanner({
 
     const targetObj = editingMessage || replyingTo;
     const contentText = targetObj?.text ?? targetObj?.reply_to?.text;
+    const hasContent = hasRichContent(contentText);
     const filesList = targetObj?.files ?? targetObj?.reply_to?.files ?? [];
     const shareableObj = targetObj?.shareable ?? targetObj?.reply_to?.shareable;
     const shareableLabel = getShareablePreview(shareableObj, t);
@@ -112,10 +125,11 @@ export default function ComposerReplyEditBanner({
                 <span className="font-bold text-theme-link shrink-0">
                     {editingMessage
                         ? t('chat.composer.editing_message')
-                        : t('chat.composer.replying_to', { name: replyingToName })}:
+                        : t('chat.composer.replying_to', { name: replyingToName })}
+                    :
                 </span>
                 <div className="text-text-muted truncate">
-                    {contentText ? (
+                    {hasContent ? (
                         <RichText
                             text={parseRichText(contentText)}
                             className="post-text [&_p]:inline [&_p]:m-0"
@@ -124,14 +138,16 @@ export default function ComposerReplyEditBanner({
                     ) : shareableLabel ? (
                         <span>[{shareableLabel}]</span>
                     ) : filesList.length > 0 ? (
-                        <span>[{filesList[0].name || 'Attachment'}]</span>
+                        <span>[{filesList[0].name || t('chat.badges.attachment')}]</span>
                     ) : (
-                        <span>[Media]</span>
+                        <span>[{t('chat.badges.media')}]</span>
                     )}
                 </div>
             </div>
             <button
                 type="button"
+                title={t('chat.composer.cancel')}
+                aria-label={t('chat.composer.cancel')}
                 onClick={onCancel}
                 className="text-[11px] text-text-muted hover:text-theme-error bg-transparent border-none cursor-pointer shrink-0 flex items-center"
             >

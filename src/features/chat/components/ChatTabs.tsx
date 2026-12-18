@@ -1,6 +1,8 @@
-import type { MouseEvent } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getPlainText, hasRichContent } from './utils/messageParser';
+import RichText from '@common/RichText';
+import { getChatPlainShortTitle } from './utils/chatHelpers';
+import { hasRichContent, parseRichText } from './utils/messageParser';
 import type { ChatAttachmentPreview, ChatData } from '@/types/chat';
 import type { TipTapDoc } from '@/types/tiptap';
 
@@ -27,19 +29,20 @@ export default function ChatTabs({
 }: ChatTabsProps) {
     const { t } = useTranslation();
 
-    const getChatPlainShortTitle = (chat: ChatData) => {
-        if (!chat) return '';
-        if (chat.is_saved) return t('chat.saved_messages');
-        if (chat.is_group) return getPlainText(chat.title);
-        if (chat.target_user?.is_deleted) return t('chat.deleted_user');
-        return chat.target_user?.first_name || chat.target_user?.username || '';
+    const handleTabKeyDown = (e: KeyboardEvent<HTMLDivElement>, slug: string) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelectChat(slug);
+        }
     };
 
     return (
         <div className="flex justify-between items-end px-[12px] pt-[8px] border-b border-border bg-header-bg gap-[10px] flex-wrap">
-            <div className="flex items-center gap-[4px] flex-wrap">
+            <div className="flex items-center gap-[4px] flex-wrap" role="tablist">
                 <button
                     type="button"
+                    role="tab"
+                    aria-selected={!activeChat}
                     onClick={onBackToInbox}
                     className={`px-[12px] py-[6px] text-[11px] font-bold cursor-pointer border-b-[2px] transition-colors ${
                         !activeChat
@@ -55,19 +58,33 @@ export default function ChatTabs({
                     const hasDraft =
                         hasRichContent(draftsMap[chatTab.slug]) ||
                         (draftFilesMap[chatTab.slug]?.length ?? 0) > 0;
+                    const plainTitle = getChatPlainShortTitle(chatTab, t);
 
                     return (
                         <div
                             key={chatTab.slug}
+                            role="tab"
+                            tabIndex={0}
+                            aria-selected={isSelected}
+                            title={plainTitle}
                             onClick={() => onSelectChat(chatTab.slug)}
+                            onKeyDown={(e) => handleTabKeyDown(e, chatTab.slug)}
                             className={`flex items-center gap-[6px] px-[10px] py-[5px] text-[11px] font-bold cursor-pointer border-b-[2px] transition-colors bg-bg-box text-theme-link ${
                                 isSelected
                                     ? 'border-theme-link'
                                     : 'border-border hover:bg-bg-hover'
                             }`}
                         >
-                            <span className="max-w-[130px] truncate">
-                                {getChatPlainShortTitle(chatTab)}
+                            <span className="max-w-[130px] truncate inline-flex items-center">
+                                {chatTab.is_group && !chatTab.is_saved ? (
+                                    <RichText
+                                        text={parseRichText(chatTab.title)}
+                                        className="post-text [&_p]:inline [&_p]:m-0"
+                                        limit={100000}
+                                    />
+                                ) : (
+                                    plainTitle
+                                )}
                             </span>
 
                             {hasDraft && (
@@ -85,6 +102,7 @@ export default function ChatTabs({
                             <button
                                 type="button"
                                 title={t('chat.tabs.close_tab')}
+                                aria-label={t('chat.tabs.close_tab')}
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     onCloseChatTab(e, chatTab.slug);

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Avatar from '../../ui/Avatar';
 import { SecurityIcon as SupportIcon } from '../../ui/Icons';
-import ImagePreviewModal from '../../ui/ImagePreviewModal';
+import ImagePreviewModal from '@ui/ImagePreviewModal';
 
 export default function TicketMessageBubble({ msg, ticketOwnerId, currentUserId, formatDate }) {
     const { t } = useTranslation();

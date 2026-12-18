@@ -4,7 +4,7 @@ import supportService from '../../services/support.service';
 import Button from "../ui/Button.jsx";
 import CustomSelect from "../ui/CustomSelect.jsx";
 import Textarea from "../ui/Textarea.jsx";
-import ImagePreviewModal from "../ui/ImagePreviewModal.jsx";
+import ImagePreviewModal from "@ui/ImagePreviewModal";
 
 const SupportTicketForm = ({ onCancel, onSuccess }) => {
     const { t } = useTranslation();

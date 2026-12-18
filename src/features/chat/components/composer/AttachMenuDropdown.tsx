@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from '@ui/Button';
@@ -49,20 +49,47 @@ export default function AttachMenuDropdown({ onFileChange, onOpenGraffiti }: Att
     const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const containerRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+        if (!isOpen) return undefined;
+
+        const handlePointerDown = (e: MouseEvent) => {
+            if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+                setIsOpen(false);
+            }
+        };
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setIsOpen(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handlePointerDown);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handlePointerDown);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen]);
 
     const triggerFileSelect = (accept = '*') => {
         setIsOpen(false);
         if (fileInputRef.current) {
+            fileInputRef.current.value = '';
             fileInputRef.current.accept = accept;
             fileInputRef.current.click();
         }
     };
 
     return (
-        <div className="relative">
+        <div ref={containerRef} className="relative">
             <Button
                 variant="secondary"
                 type="button"
+                aria-expanded={isOpen}
+                aria-haspopup="menu"
                 onClick={() => setIsOpen((prev) => !prev)}
             >
                 {t('chat.composer.add')}
@@ -77,9 +104,13 @@ export default function AttachMenuDropdown({ onFileChange, onOpenGraffiti }: Att
             />
 
             {isOpen && (
-                <div className="absolute right-0 bottom-full mb-[4px] w-[165px] bg-bg-box border border-border shadow-md z-20 flex flex-col divide-y divide-border text-[11px]">
+                <div
+                    role="menu"
+                    className="absolute right-0 bottom-full mb-[4px] w-[165px] bg-bg-box border border-border shadow-md z-20 flex flex-col divide-y divide-border text-[11px]"
+                >
                     <button
                         type="button"
+                        role="menuitem"
                         onClick={() => triggerFileSelect('image/*')}
                         className="flex items-center gap-[8px] px-[10px] py-[7px] text-left text-theme-link hover:bg-bg-hover bg-transparent border-none cursor-pointer"
                     >
@@ -88,6 +119,7 @@ export default function AttachMenuDropdown({ onFileChange, onOpenGraffiti }: Att
                     </button>
                     <button
                         type="button"
+                        role="menuitem"
                         onClick={() => triggerFileSelect('video/*')}
                         className="flex items-center gap-[8px] px-[10px] py-[7px] text-left text-theme-link hover:bg-bg-hover bg-transparent border-none cursor-pointer"
                     >
@@ -96,6 +128,7 @@ export default function AttachMenuDropdown({ onFileChange, onOpenGraffiti }: Att
                     </button>
                     <button
                         type="button"
+                        role="menuitem"
                         onClick={() => triggerFileSelect('audio/*')}
                         className="flex items-center gap-[8px] px-[10px] py-[7px] text-left text-theme-link hover:bg-bg-hover bg-transparent border-none cursor-pointer"
                     >
@@ -104,6 +137,7 @@ export default function AttachMenuDropdown({ onFileChange, onOpenGraffiti }: Att
                     </button>
                     <button
                         type="button"
+                        role="menuitem"
                         onClick={() => triggerFileSelect('*')}
                         className="flex items-center gap-[8px] px-[10px] py-[7px] text-left text-theme-link hover:bg-bg-hover bg-transparent border-none cursor-pointer"
                     >
@@ -112,6 +146,7 @@ export default function AttachMenuDropdown({ onFileChange, onOpenGraffiti }: Att
                     </button>
                     <button
                         type="button"
+                        role="menuitem"
                         onClick={() => {
                             setIsOpen(false);
                             onOpenGraffiti();

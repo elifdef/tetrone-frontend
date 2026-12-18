@@ -7,9 +7,10 @@ import MessageActions from './MessageActions';
 import MessageStatusTicks from './MessageStatusTicks';
 import MessageContent from './message/MessageContent';
 import ForwardedMessageBundle from './message/ForwardedMessageBundle';
-import { parseRichText, getPlainText } from './utils/messageParser';
+import { parseRichText } from './utils/messageParser';
+import { getUsernameColorStyle } from './utils/usernameColor';
 import { GroupIcon } from '@ui/Icons.jsx';
-import type { ChatData, ChatMessageItem } from '@/types/chat';
+import type { ChatData, ChatMessageItem, ChatRoleValue } from '@/types/chat';
 import type { UserData } from '@/types/user';
 
 export interface MessageItemProps {
@@ -60,7 +61,7 @@ export default React.memo(function MessageItem({
     const sender: Partial<UserData> = isGroupSender
         ? {
               username: activeChat?.slug,
-              first_name: getPlainText(activeChat?.title),
+              first_name: '',
               last_name: '',
               avatar: activeChat?.avatar ?? null,
           }
@@ -76,6 +77,24 @@ export default React.memo(function MessageItem({
         ? `/${sender.username}`
         : '#';
 
+    const senderParticipant = useMemo(() => {
+        if (!activeChat?.is_group || isGroupSender || !sender?.username) return null;
+        return (activeChat.participants || []).find(
+            (p) => p.user?.username === sender.username
+        ) ?? null;
+    }, [activeChat?.is_group, activeChat?.participants, isGroupSender, sender?.username]);
+
+    const authorCustomTitle = msg.author_custom_title ?? senderParticipant?.custom_title ?? null;
+
+    const senderRoleLabel = useMemo(() => {
+        if (!activeChat?.is_group || isGroupSender) return null;
+        const role: ChatRoleValue | null = senderParticipant?.role ?? null;
+        if (role === 'owner') return t('chat.roles.owner');
+        if (role === 'admin') return t('chat.roles.admin');
+        if (role === 'moderator') return t('chat.roles.moderator');
+        return null;
+    }, [activeChat?.is_group, isGroupSender, senderParticipant?.role, t]);
+
     const timeString = useMemo(() => {
         if (!msg.created_at) return '';
         return new Date(msg.created_at).toLocaleTimeString([], {
@@ -83,6 +102,25 @@ export default React.memo(function MessageItem({
             minute: '2-digit',
         });
     }, [msg.created_at]);
+
+    if (msg.is_system) {
+        return (
+            <div
+                id={`msg2-${msg.uuid}`}
+                data-msg-id={msg.uuid}
+                data-system-message="true"
+                className="flex justify-center px-[12px] py-[4px] my-[4px]"
+            >
+                <div className="max-w-[85%] px-[10px] py-[3px] bg-bg-page border border-border text-[10px] text-text-muted text-center">
+                    <RichText
+                        text={parseRichText(msg.text)}
+                        className="post-text [&_p]:inline [&_p]:m-0"
+                        limit={100000}
+                    />
+                </div>
+            </div>
+        );
+    }
 
     const itemUuids = msg.bundleUuids || [msg.uuid];
 
@@ -104,7 +142,16 @@ export default React.memo(function MessageItem({
         >
             <div className="w-[18px] pt-[3px] flex justify-center shrink-0 select-none">
                 <div
+                    role="checkbox"
+                    tabIndex={0}
+                    aria-checked={isSelected}
                     onClick={() => onToggleSelect(itemUuids, isSelected)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onToggleSelect(itemUuids, isSelected);
+                        }
+                    }}
                     className={`w-[13px] h-[13px] border flex items-center justify-center cursor-pointer transition-opacity ${
                         isSelected
                             ? 'bg-theme-link border-theme-link text-white opacity-100'
@@ -142,11 +189,11 @@ export default React.memo(function MessageItem({
 
             <div className="flex-1 min-w-0 pr-[110px]">
                 {!msg.isSameAuthor && (
-                    <div className="flex items-center gap-[8px] mb-[2px]">
+                    <div className="flex items-center gap-[6px] flex-wrap mb-[2px]">
                         {isGroupSender ? (
                             <span className="text-[11px] font-bold text-theme-link flex items-center gap-[4px]">
                                 <RichText
-                                    text={parseRichText(activeChat?.title || senderName)}
+                                    text={parseRichText(activeChat?.title || t('chat.badges.group_author'))}
                                     className="post-text [&_p]:inline [&_p]:m-0"
                                     limit={100000}
                                 />
@@ -155,15 +202,20 @@ export default React.memo(function MessageItem({
                                 </span>
                             </span>
                         ) : (
-                            <Link
-                                to={senderLink}
-                                className="text-[11px] font-bold hover:underline"
-                                style={{
-                                    color: sender?.personalization?.username_color ?? undefined,
-                                }}
-                            >
-                                <strong>{senderName}</strong>
-                            </Link>
+                            <>
+                                <Link
+                                    to={senderLink}
+                                    className="text-[11px] font-bold hover:underline"
+                                    style={getUsernameColorStyle(sender?.personalization?.username_color)}
+                                >
+                                    <strong>{senderName}</strong>
+                                </Link>
+                                {(authorCustomTitle || senderRoleLabel) && (
+                                    <span className="text-[9px] font-normal px-[4px] py-[0.5px] bg-bg-page border border-border text-text-muted">
+                                        {authorCustomTitle || senderRoleLabel}
+                                    </span>
+                                )}
+                            </>
                         )}
                     </div>
                 )}

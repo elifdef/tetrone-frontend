@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { ChatContext } from './chat-context';
 import { useAuth } from './auth-context';
 import { useSocket } from './socket-context';
@@ -24,6 +24,11 @@ export const ChatProvider = ({ children }: ChatProviderProps) => {
     const { socket } = useSocket();
     const [chats, setChats] = useState<ChatData[]>([]);
     const [loadingChats, setLoadingChats] = useState(true);
+    const chatsRef = useRef<ChatData[]>([]);
+
+    useEffect(() => {
+        chatsRef.current = chats;
+    }, [chats]);
 
     const fetchChats = useCallback(async () => {
         if (!user) {
@@ -44,7 +49,7 @@ export const ChatProvider = ({ children }: ChatProviderProps) => {
 
     useEffect(() => {
         if (!user) {
-            return;
+            return undefined;
         }
 
         let cancelled = false;
@@ -68,50 +73,54 @@ export const ChatProvider = ({ children }: ChatProviderProps) => {
     }, [user]);
 
     useEffect(() => {
-        if (!socket || !user) return;
+        if (!socket || !user) return undefined;
 
         const handleChatMessageSent = (data: ChatMessageSentSocketPayload) => {
             if (!data?.slug || !data?.message) return;
             const slug = data.slug;
             const msg = data.message;
 
-            setChats((prev) => {
-                const exists = prev.some((c) => c.slug === slug);
-                if (!exists) {
-                    void fetchChats();
-                    return prev;
-                }
-                return prev.map((c) => {
-                    if (c.slug === slug) {
-                        const isMine = Boolean(
-                            msg.isMine || msg.author?.username === user.username
-                        );
-                        const currentParams = new URLSearchParams(window.location.search);
-                        const activeSlugInUrl =
-                            currentParams.get('dm') ||
-                            currentParams.get('gc') ||
-                            (currentParams.has('saved') ? 'saved' : null);
-                        const isViewingThisChat =
-                            window.location.pathname.startsWith('/chat') &&
-                            activeSlugInUrl === slug;
+            if (!chatsRef.current.some((c) => c.slug === slug)) {
+                void fetchChats();
+                return;
+            }
 
-                        return {
-                            ...c,
-                            last_message: typeof msg.text === 'string' ? null : msg.text,
-                            last_message_files: msg.files || [],
-                            last_message_shareable: msg.shareable || null,
-                            last_message_sender_username: msg.author?.username ?? null,
-                            last_message_author: msg.author ?? null,
-                            last_message_author_type: msg.author_type || 'user',
-                            updated_at: msg.created_at,
-                            unread_count:
-                                isMine || isViewingThisChat ? 0 : (c.unread_count || 0) + 1,
-                            is_last_unread: !isMine && !isViewingThisChat,
-                        };
-                    }
-                    return c;
-                });
-            });
+            setChats((prev) =>
+                prev.map((c) => {
+                    if (c.slug !== slug) return c;
+
+                    const isMine = Boolean(
+                        msg.isMine || msg.author?.username === user.username
+                    );
+                    const currentParams = new URLSearchParams(window.location.search);
+                    const activeSlugInUrl =
+                        currentParams.get('dm') ||
+                        currentParams.get('gc') ||
+                        (currentParams.has('saved') ? 'saved' : null);
+                    const isViewingThisChat =
+                        window.location.pathname.startsWith('/chat') &&
+                        activeSlugInUrl === slug;
+
+                    const isGroupAuthor = msg.author_type === 'group';
+
+                    return {
+                        ...c,
+                        last_message: typeof msg.text === 'string' ? null : msg.text,
+                        last_message_files: msg.files || [],
+                        last_message_shareable: msg.shareable || null,
+                        last_message_is_forward: Boolean(msg.forwarded_from),
+                        last_message_sender_username: isGroupAuthor
+                            ? slug
+                            : (msg.author?.username ?? null),
+                        last_message_author: isGroupAuthor ? null : (msg.author ?? null),
+                        last_message_author_type: msg.author_type || 'user',
+                        updated_at: msg.created_at,
+                        unread_count:
+                            isMine || isViewingThisChat ? 0 : (c.unread_count || 0) + 1,
+                        is_last_unread: !isMine && !isViewingThisChat,
+                    };
+                })
+            );
         };
 
         const handleChatRead = (data: ChatReadSocketPayload) => {

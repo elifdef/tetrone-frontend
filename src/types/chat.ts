@@ -1,11 +1,68 @@
 import type { TipTapDoc, UserData } from './user';
 import type { PostEntity } from '@features/post/types/post';
+import type { SpaceData } from './space';
+import type { StickerPackItem } from './sticker';
 
-export type ChatRoleValue = 'owner' | 'admin' | 'member';
+export type ChatRoleValue = 'owner' | 'admin' | 'moderator' | 'member';
+
+export type SharedEntityType =
+    | 'post'
+    | 'comment'
+    | 'user'
+    | 'space'
+    | 'sticker_pack'
+    | 'chat';
+
+export type ChatPermissionKey =
+    | 'send_messages'
+    | 'send_photos'
+    | 'send_videos'
+    | 'send_documents'
+    | 'send_stickers'
+    | 'send_links'
+    | 'send_share_users'
+    | 'send_share_posts'
+    | 'send_share_comments'
+    | 'send_share_spaces'
+    | 'send_share_sticker_packs'
+    | 'send_share_chats'
+    | 'add_members'
+    | 'pin_messages'
+    | 'edit_own_tags'
+    | 'change_info';
+
+export interface ChatPermissionsData {
+    send_messages: boolean;
+    send_photos: boolean;
+    send_videos: boolean;
+    send_documents: boolean;
+    send_stickers: boolean;
+    send_links: boolean;
+    send_share_users: boolean;
+    send_share_posts: boolean;
+    send_share_comments: boolean;
+    send_share_spaces?: boolean;
+    send_share_sticker_packs?: boolean;
+    send_share_chats?: boolean;
+    add_members: boolean;
+    pin_messages: boolean;
+    edit_own_tags: boolean;
+    change_info: boolean;
+}
+
+export type ChatPermissionsOverride = Partial<ChatPermissionsData>;
 
 export interface ChatParticipantData {
     user: UserData | null;
     role: ChatRoleValue;
+    custom_title?: string | null;
+    restricted_until?: string | null;
+    permissions_override?: ChatPermissionsOverride | null;
+    is_banned?: boolean;
+    banned_at?: string | null;
+    ban_reason?: string | null;
+    joined_at?: string | null;
+    banned_by?: UserData | null;
 }
 
 export interface ChatAttachmentPreview {
@@ -21,12 +78,32 @@ export interface ChatAttachmentPreview {
     previewUrl?: string;
 }
 
+export interface SharedCommentData {
+    id?: string | number;
+    post_id?: string | number;
+    content?: TipTapDoc | string | null;
+    user?: UserData | null;
+    created_at?: string | null;
+}
+
+export interface ChatShareSummaryData {
+    slug?: string | null;
+    is_group: boolean;
+    title: TipTapDoc | string | null;
+    description?: TipTapDoc | string | null;
+    avatar?: string | null;
+    participants_count: number;
+}
+
 export interface SharedEntityData {
-    type: 'post' | 'comment' | 'user' | string;
+    type: SharedEntityType;
     is_deleted?: boolean;
     post?: PostEntity | null;
-    comment?: Record<string, unknown> | null;
+    comment?: SharedCommentData | null;
     user?: UserData | null;
+    space?: SpaceData | null;
+    sticker_pack?: StickerPackItem | null;
+    chat?: ChatShareSummaryData | null;
     id?: number | string | null;
     exists?: boolean;
     data?: Record<string, unknown> | null;
@@ -34,16 +111,22 @@ export interface SharedEntityData {
 
 export interface ForwardedMessageData {
     uuid: string;
+    author_type?: 'user' | 'group';
     author: UserData | null;
     sender_name: string;
+    group_title?: TipTapDoc | string | null;
+    group_avatar?: string | null;
     date: string;
     forwarded_from?: ForwardedMessageData | null;
 }
 
 export interface MessageReplyData {
     uuid: string;
+    author_type?: 'user' | 'group';
     author: UserData | null;
     sender_name: string;
+    group_title?: TipTapDoc | string | null;
+    group_avatar?: string | null;
     date: string;
     text: TipTapDoc | string | null;
     files?: ChatAttachmentPreview[];
@@ -65,6 +148,10 @@ export interface ChatMessageItem {
     is_important?: boolean;
     can_delete?: boolean;
     can_edit?: boolean;
+    can_pin?: boolean;
+    is_system?: boolean;
+    system_type?: string | null;
+    author_custom_title?: string | null;
     status?: 'sending' | 'sent' | 'read';
     read_at?: string | null;
     created_at: string;
@@ -121,6 +208,14 @@ export interface ChatData {
     is_blocked?: boolean;
     created_at: string | null;
     updated_at: string | null;
+    is_locked?: boolean;
+    locked_at?: string | null;
+    slow_mode_seconds?: number;
+    permissions?: ChatPermissionsData | null;
+    my_permissions?: ChatPermissionsData | null;
+    my_role?: ChatRoleValue | null;
+    my_custom_title?: string | null;
+    my_restricted_until?: string | null;
 }
 
 export interface ChatListResponse {
@@ -197,10 +292,30 @@ export interface GroupMemberRoleUpdatedResponse {
     slug: string;
     username: string;
     role: ChatRoleValue;
+    chat?: ChatData;
 }
 
 export interface GroupMemberKickedResponse {
     code: string;
     slug: string;
     username: string;
+}
+
+export interface GroupUpdatedResponse {
+    code: string;
+    slug?: string;
+    username?: string;
+    chat?: ChatData;
+}
+
+export interface GroupMemberUnbannedResponse {
+    code: string;
+    slug?: string;
+    username?: string;
+}
+
+export interface BannedMembersResponse {
+    code: string;
+    slug?: string;
+    members: ChatParticipantData[];
 }

@@ -1,34 +1,77 @@
-import { useState, useContext, useMemo } from 'react';
+import { useState, useContext, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '@context/AuthContext';
-import Modal from '@components/modals/Modal.jsx';
+import Modal from '@components/modals/Modal';
 import ImagePreviewModal from '@ui/ImagePreviewModal';
-import { SavedMessagesIcon } from '@ui/Icons.jsx';
-import { parseRichText } from './utils/messageParser';
+import { SavedMessagesIcon } from '@ui/Icons';
+import {
+    extractChatMedia,
+    type FlattenedChatFile,
+} from './utils/chatMediaExtractor';
 import GroupInfoSection from './modals/info/GroupInfoSection';
-import PrivateChatInfoSection from './modals/info/PrivateChatInfoSection.jsx';
+import PrivateChatInfoSection from './modals/info/PrivateChatInfoSection';
 import ChatMediaGrid from './modals/info/ChatMediaGrid';
 import ChatSharedList from './modals/info/ChatSharedList';
-import type { ExtractedChatLink, FlattenedChatFile } from './utils/chatMediaExtractor';
-import type { ChatData, ChatMessageItem, ChatRoleValue } from '@/types/chat';
-import { hasTipTapChildren, isTipTapTextNode, type TipTapDoc, type TipTapNode } from '@/types/tiptap';
+import ChatSharedEntitiesTab from './modals/info/ChatSharedEntitiesTab';
+import VideoPreviewModal, {
+    type VideoPreviewItem,
+} from './modals/info/VideoPreviewModal';
+import GroupSettingsModal from './modals/GroupSettingsModal';
+import type {
+    ChatData,
+    ChatMessageItem,
+    ChatParticipantData,
+    ChatPermissionsData,
+    ChatPermissionsOverride,
+    ChatRoleValue,
+} from '@/types/chat';
+import type { TipTapDoc } from '@/types/tiptap';
 import type { UserData } from '@/types/user';
 
-type InfoModalTabKey = 'info' | 'media' | 'files' | 'audio' | 'links';
+type InfoModalTabKey =
+    | 'info'
+    | 'photos'
+    | 'videos'
+    | 'files'
+    | 'audio'
+    | 'links'
+    | 'shared';
 
 export interface ChatInfoModalProps {
     chat: ChatData | null;
     messages?: ChatMessageItem[];
     friendsList?: UserData[];
     currentUser?: UserData | null;
+    bannedMembers?: ChatParticipantData[];
+    isLoadingBanned?: boolean;
     onClose: () => void;
     onScrollToMessage?: (messageUuid: string) => void;
-    onUpdateGroupInfo?: (title: TipTapDoc | string | null, description: TipTapDoc | string | null) => void;
+    onLoadBannedMembers?: () => void;
+    onUpdateGroupInfo?: (
+        title: TipTapDoc | string | null,
+        description: TipTapDoc | string | null
+    ) => void;
+    onUpdateGroupAvatar?: (file: File) => void;
+    onDeleteGroupAvatar?: () => void;
+    onUpdatePermissions?: (permissions: ChatPermissionsData) => void;
+    onUpdateLock?: (isLocked: boolean) => void;
+    onUpdateSlowMode?: (seconds: number) => void;
     onInviteMember?: (username: string, invitedUser?: UserData) => void;
     onUpdateMemberRole?: (username: string, role: ChatRoleValue) => void;
+    onTransferOwnership?: (username: string) => void;
+    onUpdateCustomTitle?: (username: string, customTitle: string | null) => void;
+    onRestrictMember?: (
+        username: string,
+        duration: string | null,
+        permissionsOverride: ChatPermissionsOverride | null
+    ) => void;
     onKickMember?: (username: string) => void;
+    onBanMember?: (username: string, reason: string | null) => void;
+    onUnbanMember?: (username: string) => void;
     onDeleteChat?: () => void;
     onBlockUser?: () => void;
+    onOpenSpace?: (username: string) => void;
+    onOpenStickerPack?: (shortName: string) => void;
 }
 
 export default function ChatInfoModal({
@@ -36,140 +79,212 @@ export default function ChatInfoModal({
     messages = [],
     friendsList = [],
     currentUser: fallbackUser,
+    bannedMembers = [],
+    isLoadingBanned = false,
     onClose,
     onScrollToMessage,
+    onLoadBannedMembers,
     onUpdateGroupInfo,
+    onUpdateGroupAvatar,
+    onDeleteGroupAvatar,
+    onUpdatePermissions,
+    onUpdateLock,
+    onUpdateSlowMode,
     onInviteMember,
     onUpdateMemberRole,
+    onTransferOwnership,
+    onUpdateCustomTitle,
+    onRestrictMember,
     onKickMember,
+    onBanMember,
+    onUnbanMember,
     onDeleteChat,
     onBlockUser,
+    onOpenSpace,
+    onOpenStickerPack,
 }: ChatInfoModalProps) {
     const { t } = useTranslation();
     const authContext = useContext(AuthContext) as { user?: UserData | null } | undefined;
     const currentUser = authContext?.user ?? fallbackUser ?? null;
 
     const [activeTab, setActiveTab] = useState<InfoModalTabKey>('info');
-    const [previewImage, setPreviewImage] = useState<string | null>(null);
+    const [previewPhoto, setPreviewPhoto] = useState<FlattenedChatFile | null>(null);
+    const [previewVideo, setPreviewVideo] = useState<VideoPreviewItem | null>(null);
+    const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 
-    const { mediaFiles, audioFiles, documentFiles, links } = useMemo(() => {
-        const allFiles: FlattenedChatFile[] = messages
-            .flatMap((msg) =>
-                (msg.files || []).reduce<FlattenedChatFile[]>((acc, file) => {
-                    if (typeof file.url === 'string' && file.url.length > 0) {
-                        acc.push({
-                            ...file,
-                            url: file.url,
-                            messageId: msg.uuid,
-                            createdAt: msg.created_at,
-                        });
-                    }
-                    return acc;
-                }, [])
-            )
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    useEffect(() => {
+        setActiveTab('info');
+        setPreviewPhoto(null);
+        setPreviewVideo(null);
+        setIsSettingsOpen(false);
+    }, [chat?.slug]);
 
-        const media = allFiles.filter(
-            (f) =>
-                f.type?.startsWith('image/') ||
-                f.type?.startsWith('video/') ||
-                Boolean(f.name?.match(/\.(jpg|jpeg|png|gif|webp|mp4|webm)$/i))
+    const { photos, videos, audioFiles, documentFiles, links, sharedItems } = useMemo(
+        () => extractChatMedia(messages),
+        [messages]
+    );
+
+    const hasSettingsAccess = useMemo(() => {
+        if (!chat?.is_group) return false;
+        const username = currentUser?.username ?? null;
+        let role: ChatRoleValue | null = chat.my_role ?? null;
+        if (!role && username) {
+            if (chat.owner_username === username) {
+                role = 'owner';
+            } else {
+                role =
+                    (chat.participants || []).find((p) => p.user?.username === username)
+                        ?.role ?? null;
+            }
+        }
+        return (
+            role === 'owner' ||
+            role === 'admin' ||
+            role === 'moderator' ||
+            Boolean(chat.my_permissions?.change_info)
         );
-        const audio = allFiles.filter(
-            (f) => f.type?.startsWith('audio/') || Boolean(f.name?.match(/\.(mp3|ogg|wav)$/i))
-        );
-        const docs = allFiles.filter((f) => !media.includes(f) && !audio.includes(f));
-
-        const extractedLinks: ExtractedChatLink[] = messages
-            .flatMap((msg) => {
-                const doc = parseRichText(msg.text);
-                if (!doc?.content) return [];
-                const found: ExtractedChatLink[] = [];
-                const walk = (nodes: TipTapNode[]) => {
-                    nodes.forEach((node) => {
-                        if (isTipTapTextNode(node) && node.marks) {
-                            const linkMark = node.marks.find((m) => m.type === 'link');
-                            const href = typeof linkMark?.attrs?.href === 'string' ? linkMark.attrs.href : null;
-                            if (href) {
-                                found.push({
-                                    url: href,
-                                    text: node.text,
-                                    messageId: msg.uuid,
-                                    createdAt: msg.created_at,
-                                });
-                            }
-                        }
-                        if (hasTipTapChildren(node)) walk(node.content);
-                    });
-                };
-                walk(doc.content);
-                return found;
-            })
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-        return { mediaFiles: media, audioFiles: audio, documentFiles: docs, links: extractedLinks };
-    }, [messages]);
+    }, [chat, currentUser?.username]);
 
     if (!chat) return null;
 
-    const handleJumpToMessage = (messageId: string | number) => {
+    const showSettingsModal = isSettingsOpen && hasSettingsAccess;
+
+    const handleJumpToMessage = (messageId: string) => {
+        setPreviewPhoto(null);
+        setPreviewVideo(null);
         onClose();
         if (onScrollToMessage) {
-            setTimeout(() => onScrollToMessage(String(messageId)), 100);
+            window.setTimeout(() => onScrollToMessage(messageId), 100);
         }
+    };
+
+    const handlePreviewPhoto = (file: FlattenedChatFile) => {
+        setPreviewVideo(null);
+        setPreviewPhoto(file);
+    };
+
+    const handlePreviewVideo = (file: FlattenedChatFile) => {
+        setPreviewPhoto(null);
+        setPreviewVideo({
+            url: file.url,
+            name: file.name,
+            mimeType: file.type,
+            messageId: file.messageId,
+        });
     };
 
     const tabs: Array<{ key: InfoModalTabKey; label: string; count: number | null }> = [
         { key: 'info', label: t('chat.info_modal.tab_info'), count: null },
-        { key: 'media', label: t('chat.info_modal.tab_media'), count: mediaFiles.length },
+        { key: 'photos', label: t('chat.info_modal.tab_photos'), count: photos.length },
+        { key: 'videos', label: t('chat.info_modal.tab_videos'), count: videos.length },
         { key: 'files', label: t('chat.info_modal.tab_files'), count: documentFiles.length },
         { key: 'audio', label: t('chat.info_modal.tab_audio'), count: audioFiles.length },
         { key: 'links', label: t('chat.info_modal.tab_links'), count: links.length },
+        { key: 'shared', label: t('chat.info_modal.tab_shared'), count: sharedItems.length },
+    ];
+
+    const savedStats: Array<{ key: InfoModalTabKey; label: string; count: number }> = [
+        { key: 'photos', label: t('chat.info_modal.tab_photos'), count: photos.length },
+        { key: 'videos', label: t('chat.info_modal.tab_videos'), count: videos.length },
+        { key: 'files', label: t('chat.info_modal.tab_files'), count: documentFiles.length },
+        { key: 'audio', label: t('chat.info_modal.tab_audio'), count: audioFiles.length },
+        { key: 'links', label: t('chat.info_modal.tab_links'), count: links.length },
+        { key: 'shared', label: t('chat.info_modal.tab_shared'), count: sharedItems.length },
     ];
 
     return (
         <>
             <Modal
-                isOpen={true}
+                isOpen={!showSettingsModal && !previewPhoto && !previewVideo}
                 onClose={onClose}
-                title={chat.is_group ? t('chat.info_modal.group_info') : t('chat.info_modal.chat_info')}
-                sizeClass="modal-md"
-                bodyClassName="p-[15px]"
+                title={
+                    chat.is_group
+                        ? t('chat.info_modal.group_info')
+                        : t('chat.info_modal.chat_info')
+                }
+                sizeClass="modal-lg"
+                bodyClassName="!p-0 flex flex-col max-h-[80vh]"
             >
-                <div className="flex gap-[15px] mb-[15px] border-b border-border text-[11px] font-bold">
-                    {tabs.map((tab) => (
-                        <button
-                            key={tab.key}
-                            type="button"
-                            onClick={() => setActiveTab(tab.key)}
-                            className={`pb-[8px] border-b-[2px] transition-colors cursor-pointer outline-none bg-transparent flex items-center gap-[4px] ${
-                                activeTab === tab.key
-                                    ? 'border-theme-link text-text-main'
-                                    : 'border-transparent text-text-muted hover:text-theme-link'
-                            }`}
-                        >
-                            <span>{tab.label}</span>
-                            {tab.count !== null && (
-                                <span className="bg-[rgba(128,128,128,0.1)] px-[4px] py-[1px] text-[9px] rounded-full font-normal">
-                                    {tab.count}
-                                </span>
-                            )}
-                        </button>
-                    ))}
+                <div
+                    role="tablist"
+                    className="flex flex-wrap items-end gap-[2px] px-[10px] pt-[8px] bg-bg-page border-b border-border shrink-0"
+                >
+                    {tabs.map((tab) => {
+                        const isActive = activeTab === tab.key;
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                role="tab"
+                                aria-selected={isActive}
+                                onClick={() => setActiveTab(tab.key)}
+                                className={`px-[9px] py-[5px] text-[11px] border cursor-pointer outline-none transition-colors whitespace-nowrap flex items-center gap-[4px] ${
+                                    isActive
+                                        ? 'bg-bg-box border-border border-b-bg-box text-text-main font-bold -mb-[1px]'
+                                        : 'bg-transparent border-transparent border-b-transparent text-theme-link hover:bg-nav-hover'
+                                }`}
+                            >
+                                <span>{tab.label}</span>
+                                {tab.count !== null && (
+                                    <span
+                                        className={`text-[10px] font-normal ${
+                                            isActive ? 'text-text-muted' : 'text-text-muted'
+                                        }`}
+                                    >
+                                        {tab.count}
+                                    </span>
+                                )}
+                            </button>
+                        );
+                    })}
                 </div>
 
-                <div>
+                <div className="p-[12px] bg-bg-box overflow-y-auto flex-1 min-h-0">
                     {activeTab === 'info' &&
                         (chat.is_saved ? (
-                            <div className="flex flex-col items-center p-[20px] bg-bg-page border border-border text-center">
-                                <div className="w-[60px] h-[60px] bg-theme-link/15 border border-theme-link/40 mb-[10px] flex items-center justify-center text-theme-link">
-                                    <SavedMessagesIcon size={28} />
+                            <div className="flex gap-[14px] max-sm:flex-col">
+                                <div className="w-[150px] shrink-0 max-sm:w-full flex flex-col gap-[8px]">
+                                    <div className="p-[3px] bg-bg-box border border-border">
+                                        <div className="aspect-square bg-bg-page border border-border flex items-center justify-center text-theme-link">
+                                            <SavedMessagesIcon size={36} />
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="font-bold text-[14px] text-theme-link mb-[6px]">
-                                    {t('chat.saved_messages')}
-                                </div>
-                                <div className="text-[11px] text-text-main max-w-[360px] leading-[1.45]">
-                                    {t('chat.saved_description')}
+
+                                <div className="flex-1 min-w-0 flex flex-col gap-[10px]">
+                                    <div className="border-b border-border pb-[6px]">
+                                        <div className="text-[13px] font-bold text-theme-link">
+                                            {t('chat.saved_messages')}
+                                        </div>
+                                        <div className="text-[11px] text-text-main mt-[4px] leading-[1.45]">
+                                            {t('chat.saved_description')}
+                                        </div>
+                                    </div>
+
+                                    <div className="border border-border bg-bg-box">
+                                        <div className="bg-section-bg text-section-text px-[10px] py-[4px] border-b border-border font-bold text-[11px]">
+                                            {t('chat.info_modal.summary_header')}
+                                        </div>
+                                        <div className="divide-y divide-border">
+                                            {savedStats.map((stat) => (
+                                                <div
+                                                    key={stat.key}
+                                                    className="flex items-center justify-between px-[10px] py-[5px] odd:bg-bg-box even:bg-bg-page text-[11px]"
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setActiveTab(stat.key)}
+                                                        className="bg-transparent border-none p-0 text-theme-link hover:underline cursor-pointer"
+                                                    >
+                                                        {stat.label}
+                                                    </button>
+                                                    <span className="font-bold text-text-main">
+                                                        {stat.count}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         ) : chat.is_group ? (
@@ -177,10 +292,16 @@ export default function ChatInfoModal({
                                 chat={chat}
                                 currentUser={currentUser}
                                 friendsList={friendsList}
+                                onOpenSettings={
+                                    hasSettingsAccess
+                                        ? () => setIsSettingsOpen(true)
+                                        : undefined
+                                }
                                 onUpdateGroupInfo={onUpdateGroupInfo}
                                 onInviteMember={onInviteMember}
                                 onUpdateMemberRole={onUpdateMemberRole}
                                 onKickMember={onKickMember}
+                                onClose={onClose}
                             />
                         ) : (
                             <PrivateChatInfoSection
@@ -188,38 +309,106 @@ export default function ChatInfoModal({
                                 currentUser={currentUser}
                                 onBlockUser={onBlockUser}
                                 onDeleteChat={onDeleteChat}
+                                onClose={onClose}
                             />
                         ))}
 
-                    {activeTab === 'media' && (
+                    {activeTab === 'photos' && (
                         <ChatMediaGrid
-                            mediaFiles={mediaFiles}
-                            onPreviewImage={setPreviewImage}
+                            mode="photos"
+                            items={photos}
+                            onPreviewPhoto={handlePreviewPhoto}
+                            onJumpToMessage={handleJumpToMessage}
+                        />
+                    )}
+
+                    {activeTab === 'videos' && (
+                        <ChatMediaGrid
+                            mode="videos"
+                            items={videos}
+                            onPreviewVideo={handlePreviewVideo}
                             onJumpToMessage={handleJumpToMessage}
                         />
                     )}
 
                     {activeTab === 'files' && (
-                        <ChatSharedList items={documentFiles} onJumpToMessage={handleJumpToMessage} />
+                        <ChatSharedList
+                            variant="files"
+                            items={documentFiles}
+                            onJumpToMessage={handleJumpToMessage}
+                        />
                     )}
 
                     {activeTab === 'audio' && (
-                        <ChatSharedList items={audioFiles} onJumpToMessage={handleJumpToMessage} />
+                        <ChatSharedList
+                            variant="audio"
+                            items={audioFiles}
+                            onJumpToMessage={handleJumpToMessage}
+                        />
                     )}
 
                     {activeTab === 'links' && (
-                        <ChatSharedList items={links} isLinks={true} onJumpToMessage={handleJumpToMessage} />
+                        <ChatSharedList
+                            variant="links"
+                            items={links}
+                            onJumpToMessage={handleJumpToMessage}
+                        />
+                    )}
+
+                    {activeTab === 'shared' && (
+                        <ChatSharedEntitiesTab
+                            items={sharedItems}
+                            onJumpToMessage={handleJumpToMessage}
+                            onClose={onClose}
+                            onOpenSpace={onOpenSpace}
+                            onOpenStickerPack={onOpenStickerPack}
+                        />
                     )}
                 </div>
             </Modal>
 
-            {previewImage && (
-                <ImagePreviewModal
-                    isOpen={true}
-                    onClose={() => setPreviewImage(null)}
-                    imageUrl={previewImage}
+            {chat.is_group && (
+                <GroupSettingsModal
+                    isOpen={showSettingsModal}
+                    onClose={() => setIsSettingsOpen(false)}
+                    chat={chat}
+                    currentUser={currentUser}
+                    bannedMembers={bannedMembers}
+                    isLoadingBanned={isLoadingBanned}
+                    onLoadBannedMembers={onLoadBannedMembers}
+                    onUpdateGroupInfo={onUpdateGroupInfo}
+                    onUpdateGroupAvatar={onUpdateGroupAvatar}
+                    onDeleteGroupAvatar={onDeleteGroupAvatar}
+                    onUpdatePermissions={onUpdatePermissions}
+                    onUpdateLock={onUpdateLock}
+                    onUpdateSlowMode={onUpdateSlowMode}
+                    onUpdateMemberRole={onUpdateMemberRole}
+                    onTransferOwnership={onTransferOwnership}
+                    onUpdateCustomTitle={onUpdateCustomTitle}
+                    onRestrictMember={onRestrictMember}
+                    onKickMember={onKickMember}
+                    onBanMember={onBanMember}
+                    onUnbanMember={onUnbanMember}
                 />
             )}
+
+            <ImagePreviewModal
+                isOpen={Boolean(previewPhoto)}
+                onClose={() => setPreviewPhoto(null)}
+                imageUrl={previewPhoto?.url ?? null}
+                alt={previewPhoto?.name ?? ''}
+                onJumpToMessage={
+                    previewPhoto
+                        ? () => handleJumpToMessage(previewPhoto.messageId)
+                        : undefined
+                }
+            />
+
+            <VideoPreviewModal
+                video={previewVideo}
+                onClose={() => setPreviewVideo(null)}
+                onJumpToMessage={handleJumpToMessage}
+            />
         </>
     );
 }

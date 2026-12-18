@@ -39,7 +39,18 @@ interface MessagePinnedSocketPayload {
 
 interface ChatReadSocketPayload {
     slug?: string;
+    read_by_user_username?: string;
     read_at?: string;
+}
+
+interface ChatUpdatedSocketPayload {
+    slug?: string;
+    chat?: Partial<ChatData>;
+}
+
+interface ChatMemberRemovedSocketPayload {
+    slug?: string;
+    reason?: string;
 }
 
 export interface UseChatSocketParams {
@@ -50,6 +61,7 @@ export interface UseChatSocketParams {
     currentUser: UserData | null;
     setChats: Dispatch<SetStateAction<ChatData[]>>;
     setMessagesMap: Dispatch<SetStateAction<Record<string, ChatMessageItem[]>>>;
+    onChatRemoved?: (slug: string, reason?: string) => void;
 }
 
 const playIncomingMessageSound = (): void => {
@@ -67,6 +79,16 @@ const normalizeSocketMessage = (
     slug: string,
     currentUser: UserData | null
 ): ChatMessageItem => {
+    if (msg.is_system) {
+        return {
+            ...msg,
+            isMine: false,
+            can_delete: false,
+            can_edit: false,
+            can_pin: false,
+        };
+    }
+
     const isOwnAuthor = Boolean(
         currentUser?.username &&
             msg.author?.username === currentUser.username &&
@@ -93,9 +115,15 @@ export function useChatSocket({
     currentUser,
     setChats,
     setMessagesMap,
+    onChatRemoved,
 }: UseChatSocketParams) {
     const [typingUsers, setTypingUsers] = useState<Record<string, TypingUserInfo>>({});
     const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const onChatRemovedRef = useRef(onChatRemoved);
+
+    useEffect(() => {
+        onChatRemovedRef.current = onChatRemoved;
+    }, [onChatRemoved]);
 
     useEffect(() => {
         if (!socket) return;
@@ -113,6 +141,7 @@ export function useChatSocket({
             });
 
             if (
+                !normalizedMessage.is_system &&
                 activeChatSlug === slug &&
                 !normalizedMessage.isMine &&
                 normalizedMessage.author?.username !== currentUser?.username
@@ -211,24 +240,100 @@ export function useChatSocket({
 
         const handleChatRead = (data: ChatReadSocketPayload) => {
             if (!data?.slug) return;
+            const slug = data.slug;
             const readAt = data.read_at || new Date().toISOString();
-            setChats((prev) =>
-                prev.map((c) => (c.slug === data.slug ? { ...c, unread_count: 0, is_last_unread: false } : c))
-            );
+
+            if (data.read_by_user_username && data.read_by_user_username === currentUser?.username) {
+                setChats((prev) =>
+                    prev.map((c) => (c.slug === slug ? { ...c, unread_count: 0, is_last_unread: false } : c))
+                );
+                return;
+            }
+
             setMessagesMap((prev) => ({
                 ...prev,
-                [data.slug!]: (prev[data.slug!] || []).map((m) => ({
-                    ...m,
-                    status: 'read',
-                    read_at: readAt,
-                })),
+                [slug]: (prev[slug] || []).map((m) =>
+                    m.isMine && m.status !== 'read'
+                        ? {
+                              ...m,
+                              status: 'read',
+                              read_at: m.read_at || readAt,
+                          }
+                        : m
+                ),
             }));
+        };
+
+        const handleChatUpdated = (data: ChatUpdatedSocketPayload) => {
+            if (!data?.slug || !data?.chat) return;
+            const slug = data.slug;
+            const incoming = data.chat;
+
+            setChats((prev) => {
+                if (!prev.some((c) => c.slug === slug)) return prev;
+                return prev.map((c) => {
+                    if (c.slug !== slug) return c;
+                    return {
+                        ...c,
+                        ...(incoming.title !== undefined ? { title: incoming.title } : {}),
+                        ...(incoming.description !== undefined ? { description: incoming.description } : {}),
+                        ...(incoming.avatar !== undefined ? { avatar: incoming.avatar } : {}),
+                        ...(incoming.participants_count !== undefined
+                            ? { participants_count: incoming.participants_count }
+                            : {}),
+                        ...(incoming.owner_username !== undefined
+                            ? { owner_username: incoming.owner_username }
+                            : {}),
+                        ...(incoming.participants !== undefined ? { participants: incoming.participants } : {}),
+                        ...(incoming.is_locked !== undefined ? { is_locked: incoming.is_locked } : {}),
+                        ...(incoming.slow_mode_seconds !== undefined
+                            ? { slow_mode_seconds: incoming.slow_mode_seconds }
+                            : {}),
+                        ...(incoming.permissions !== undefined ? { permissions: incoming.permissions } : {}),
+                        ...(incoming.updated_at !== undefined ? { updated_at: incoming.updated_at } : {}),
+                    };
+                });
+            });
+
+            chatService.getChats().onSuccess((r) => {
+                if (!Array.isArray(r?.chats)) return;
+                setChats((prev) => {
+                    const typingBySlug = new Map(prev.map((item) => [item.slug, Boolean(item.is_typing)]));
+                    return r.chats.map((fresh) => ({
+                        ...fresh,
+                        is_typing: typingBySlug.get(fresh.slug) ?? fresh.is_typing,
+                    }));
+                });
+            });
+        };
+
+        const handleChatMemberRemoved = (data: ChatMemberRemovedSocketPayload) => {
+            if (!data?.slug) return;
+            const slug = data.slug;
+
+            setChats((prev) => prev.filter((c) => c.slug !== slug));
+            setMessagesMap((prev) => {
+                if (!(slug in prev)) return prev;
+                const copy = { ...prev };
+                delete copy[slug];
+                return copy;
+            });
+            setTypingUsers((prev) => {
+                if (!(slug in prev)) return prev;
+                const copy = { ...prev };
+                delete copy[slug];
+                return copy;
+            });
+
+            onChatRemovedRef.current?.(slug, data.reason);
         };
 
         socket.on('chat.message.sent', handleMessageSent as (...args: never[]) => void);
         socket.on('chat.message.updated', handleMessageUpdated as (...args: never[]) => void);
         socket.on('chat.message.deleted', handleMessageDeleted as (...args: never[]) => void);
         socket.on('chat.message.pinned', handleMessagePinned as (...args: never[]) => void);
+        socket.on('chat.updated', handleChatUpdated as (...args: never[]) => void);
+        socket.on('chat.member.removed', handleChatMemberRemoved as (...args: never[]) => void);
         socket.on('typing_start', handleTypingStart as (...args: never[]) => void);
         socket.on('typing_stop', handleTypingStop as (...args: never[]) => void);
         socket.on('chat.read', handleChatRead as (...args: never[]) => void);
@@ -238,6 +343,8 @@ export function useChatSocket({
             socket.off('chat.message.updated', handleMessageUpdated as (...args: never[]) => void);
             socket.off('chat.message.deleted', handleMessageDeleted as (...args: never[]) => void);
             socket.off('chat.message.pinned', handleMessagePinned as (...args: never[]) => void);
+            socket.off('chat.updated', handleChatUpdated as (...args: never[]) => void);
+            socket.off('chat.member.removed', handleChatMemberRemoved as (...args: never[]) => void);
             socket.off('typing_start', handleTypingStart as (...args: never[]) => void);
             socket.off('typing_stop', handleTypingStop as (...args: never[]) => void);
             socket.off('chat.read', handleChatRead as (...args: never[]) => void);

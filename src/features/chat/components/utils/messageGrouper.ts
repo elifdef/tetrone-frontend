@@ -35,7 +35,10 @@ export const groupMessagesByDay = (
 
     messages.forEach((msg) => {
         const d = new Date(msg.created_at);
-        const dateKey = Number.isNaN(d.getTime()) ? 'unknown' : d.toISOString().slice(0, 10);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const dateKey = Number.isNaN(d.getTime())
+            ? 'unknown'
+            : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
         const label = Number.isNaN(d.getTime())
             ? ''
             : d.toLocaleDateString(language, {
@@ -68,6 +71,7 @@ export const groupMessagesByDay = (
                 prevItem.last_created_at = msg.created_at;
                 prevItem.is_important = Boolean(prevItem.is_important || msg.is_important);
                 prevItem.is_pinned = Boolean(prevItem.is_pinned || msg.is_pinned);
+                prevItem.is_edited = Boolean(prevItem.is_edited || msg.is_edited);
                 return;
             }
 

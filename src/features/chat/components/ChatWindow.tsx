@@ -109,10 +109,20 @@ export default function ChatWindow(props: ChatWindowProps) {
     const canSendAsGroup = Boolean(
         activeChat.is_group && (
             activeChat.owner_username === currentUser?.username ||
+            activeChat.my_role === 'owner' ||
+            activeChat.my_role === 'admin' ||
             activeChat.participants?.some(
                 (p) => p.user?.username === currentUser?.username && (p.role === 'owner' || p.role === 'admin')
             )
         )
+    );
+
+    const canPinMessages = Boolean(
+        !activeChat.is_group ||
+            pinnedMessage?.can_pin ||
+            activeChat.my_permissions?.pin_messages ||
+            activeChat.my_role === 'owner' ||
+            activeChat.my_role === 'admin'
     );
 
     const handleToggleItemSelect = useCallback((itemUuids: string[], currentlySelected: boolean) => {
@@ -165,6 +175,7 @@ export default function ChatWindow(props: ChatWindowProps) {
                 pinnedMessage={pinnedMessage}
                 activeChat={activeChat}
                 currentUser={currentUser}
+                canUnpin={canPinMessages}
                 onScrollToMessage={onScrollToMessage}
                 onUnpin={togglePin}
             />

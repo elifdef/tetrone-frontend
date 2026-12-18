@@ -5,6 +5,7 @@ import AudioTrack from '@ui/AudioTrack';
 import MediaAttachmentDebugBar from '@ui/MediaAttachmentDebugBar';
 import FileTypeIcon from '@ui/FileTypeIcon';
 import { isImageFile, isVideoFile, isAudioFile, getVideoMimeType } from '@utils/fileTypes';
+import { isSafeUrl } from './utils/chatMediaExtractor';
 import type { ChatAttachmentPreview, ChatData } from '@/types/chat';
 
 export type MessageAttachmentFile = ChatAttachmentPreview & {
@@ -28,7 +29,8 @@ export default function MessageAttachmentsList({ files = [], activeChat = null }
             <div className="mt-[6px] flex flex-wrap gap-[8px]">
                 {files.map((file, idx) => {
                     const fileUrl = file.url;
-                    if (!fileUrl) return null;
+                    if (!fileUrl || !isSafeUrl(fileUrl, true)) return null;
+                    const itemKey = `${file.id ?? fileUrl}-${idx}`;
 
                     const validFile = {
                         ...file,
@@ -38,7 +40,7 @@ export default function MessageAttachmentsList({ files = [], activeChat = null }
                     if (isImageFile(validFile)) {
                         return (
                             <div
-                                key={idx}
+                                key={itemKey}
                                 onClick={() => setPreviewImageUrl(fileUrl)}
                                 className="max-w-[380px] border border-border overflow-hidden bg-bg-page cursor-pointer hover:opacity-95 transition-opacity rounded-none"
                             >
@@ -54,7 +56,7 @@ export default function MessageAttachmentsList({ files = [], activeChat = null }
 
                     if (isVideoFile(validFile)) {
                         return (
-                            <div key={idx} className="w-full max-w-[420px] flex flex-col">
+                            <div key={itemKey} className="w-full max-w-[420px] flex flex-col">
                                 <div className="w-full border border-border overflow-hidden bg-black rounded-none">
                                     <VideoPlayer
                                         src={fileUrl}
@@ -73,13 +75,13 @@ export default function MessageAttachmentsList({ files = [], activeChat = null }
                             activeChat?.id ||
                             file.chat_slug ||
                             file.chat_id ||
-                            fileUrl.match(/\/chat\/([^/]+)/)?.[1] ||
+                            fileUrl.match(/\/chat\/([^/?#]+)/)?.[1] ||
                             null;
                         const chatUrl = chatIdentifier ? `/chat?dm=${chatIdentifier}` : null;
                         const fileSize = file.file_size || file.size || 0;
 
                         return (
-                            <div key={idx} className="w-full max-w-[300px]">
+                            <div key={itemKey} className="w-full max-w-[300px]">
                                 <AudioTrack
                                     doc={{
                                         id: file.id || fileUrl,
@@ -103,18 +105,17 @@ export default function MessageAttachmentsList({ files = [], activeChat = null }
                                               }
                                             : null
                                     }
-                                    onSourceClick={undefined}
-                                />
+                                    />
                             </div>
                         );
                     }
 
                     return (
                         <a
-                            key={idx}
+                            key={itemKey}
                             href={fileUrl}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             download={file.name}
                             className="flex items-center gap-[8px] px-[10px] py-[6px] bg-bg-page border border-border text-[11px] text-theme-link hover:underline rounded-none"
                         >

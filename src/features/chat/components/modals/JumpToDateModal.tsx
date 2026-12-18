@@ -1,3 +1,4 @@
+import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from '@ui/Button';
 import Modal from '@components/modals/Modal.jsx';
@@ -21,6 +22,12 @@ export default function JumpToDateModal({
 
     if (!isOpen) return null;
 
+    const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        if (!selectedDate) return;
+        onJump();
+    };
+
     return (
         <Modal
             isOpen={true}
@@ -29,7 +36,7 @@ export default function JumpToDateModal({
             sizeClass="modal-sm"
             bodyClassName="p-[15px]"
         >
-            <div className="flex flex-col gap-[10px] text-[11px]">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-[10px] text-[11px]">
                 <input
                     type="date"
                     value={selectedDate}
@@ -37,14 +44,14 @@ export default function JumpToDateModal({
                     className="p-[6px] bg-bg-box border border-border text-text-main outline-none"
                 />
                 <div className="flex justify-end gap-[8px]">
-                    <Button variant="secondary" onClick={onClose}>
+                    <Button type="button" variant="secondary" onClick={onClose}>
                         {t('chat.actions.cancel')}
                     </Button>
-                    <Button variant="primary" onClick={onJump}>
+                    <Button type="submit" variant="primary" disabled={!selectedDate}>
                         {t('chat.modals.jump_to_date')}
                     </Button>
                 </div>
-            </div>
+            </form>
         </Modal>
     );
 }

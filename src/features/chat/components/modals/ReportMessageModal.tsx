@@ -19,8 +19,16 @@ export default function ReportMessageModal({
 
     if (!isOpen) return null;
 
+    const trimmedReason = reason.trim();
+
+    const handleClose = () => {
+        setReason('');
+        onClose();
+    };
+
     const handleConfirm = () => {
-        onSubmit(reason);
+        if (!trimmedReason) return;
+        onSubmit(trimmedReason);
         setReason('');
         onClose();
     };
@@ -28,7 +36,7 @@ export default function ReportMessageModal({
     return (
         <Modal
             isOpen={true}
-            onClose={onClose}
+            onClose={handleClose}
             title={t('chat.modals.report_title')}
             sizeClass="modal-sm"
             bodyClassName="p-[15px]"
@@ -42,10 +50,10 @@ export default function ReportMessageModal({
                     className="w-full p-[6px] bg-bg-box border border-border text-text-main outline-none"
                 />
                 <div className="flex justify-end gap-[8px]">
-                    <Button variant="secondary" onClick={onClose}>
+                    <Button variant="secondary" onClick={handleClose}>
                         {t('chat.actions.cancel')}
                     </Button>
-                    <Button variant="danger" onClick={handleConfirm}>
+                    <Button variant="danger" onClick={handleConfirm} disabled={!trimmedReason}>
                         {t('chat.modals.submit_report')}
                     </Button>
                 </div>
