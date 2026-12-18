@@ -12,7 +12,7 @@ import AttachBar from '@features/post/components/AttachBar';
 import MediaPreviews from '@features/post/components/MediaPreviews';
 import YouTubePreviews from '@features/post/components/YouTubePreviews';
 import PollCreatorModal from '@/features/post/components/modals/PollCreatorModal';
-import MediaEditorModal from '@components/common/MediaEditorModal';
+import MediaEditorModal from '@components/mediaeditor/MediaEditorModal';
 import MediaUploadSetupModal from '@components/modals/MediaUploadSetupModal';
 import Avatar from '@ui/Avatar';
 import { PollIcon, CloseIcon } from '@ui/Icons';

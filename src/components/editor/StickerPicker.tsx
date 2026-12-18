@@ -40,6 +40,8 @@ export interface StickerPickerProps {
     onSearchChange?: (val: string) => void;
     onSelect: (sticker: PickerStickerItem, pack?: Partial<PickerStickerPack>) => void;
     compact?: boolean;
+    /** Fill the available settings-panel area instead of using a floating mini size. */
+    fillContainer?: boolean;
 }
 
 let globalPacksCache: PickerStickerPack[] | null = null;
@@ -65,6 +67,7 @@ export default function StickerPicker({
     onSearchChange: externalOnSearchChange,
     onSelect,
     compact = false,
+    fillContainer = false,
 }: StickerPickerProps) {
     const { t } = useTranslation();
     const [internalPacks, setInternalPacks] = useState<PickerStickerPack[]>(globalPacksCache || []);
@@ -229,9 +232,11 @@ export default function StickerPicker({
         }
     };
 
-    const containerClasses = compact
-        ? 'w-[252px] h-[268px] bg-bg-box border border-border shadow-[0_6px_18px_rgba(0,0,0,0.32)] flex flex-col overflow-hidden font-tahoma text-[11px]'
-        : 'w-[296px] h-[380px] bg-bg-box border border-border shadow-[0_6px_20px_rgba(0,0,0,0.32)] flex flex-col overflow-hidden font-tahoma text-[11px]';
+    const containerClasses = fillContainer
+        ? 'w-full h-full min-w-0 min-h-0 bg-bg-box border border-border flex flex-col overflow-hidden font-tahoma text-[11px]'
+        : compact
+            ? 'w-[252px] h-[268px] bg-bg-box border border-border shadow-[0_6px_18px_rgba(0,0,0,0.32)] flex flex-col overflow-hidden font-tahoma text-[11px]'
+            : 'w-[296px] h-[380px] bg-bg-box border border-border shadow-[0_6px_20px_rgba(0,0,0,0.32)] flex flex-col overflow-hidden font-tahoma text-[11px]';
 
     const btnHeightClass = compact ? 'h-[40px] p-[3px]' : 'h-[50px] p-[4px]';
     const imgSizeClass = compact ? 'max-w-[30px] max-h-[30px]' : 'max-w-[38px] max-h-[38px]';

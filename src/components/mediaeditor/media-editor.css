@@ -1,0 +1,316 @@
+
+/* Convert post-editor font tokens (11–16 px) into photo-sized typography.
+   The token remains unchanged in TipTap JSON, so the format selector keeps
+   working; only the canvas rendering is scaled. */
+.media-editor-richtext-preview [style*="font-size: 11px"],
+.media-editor-canvas-smart-editor [style*="font-size: 11px"] { font-size: var(--media-editor-font-size-11, 11px) !important; }
+.media-editor-richtext-preview [style*="font-size: 12px"],
+.media-editor-canvas-smart-editor [style*="font-size: 12px"] { font-size: var(--media-editor-font-size-12, 12px) !important; }
+.media-editor-richtext-preview [style*="font-size: 13px"],
+.media-editor-canvas-smart-editor [style*="font-size: 13px"] { font-size: var(--media-editor-font-size-13, 13px) !important; }
+.media-editor-richtext-preview [style*="font-size: 14px"],
+.media-editor-canvas-smart-editor [style*="font-size: 14px"] { font-size: var(--media-editor-font-size-14, 14px) !important; }
+.media-editor-richtext-preview [style*="font-size: 15px"],
+.media-editor-canvas-smart-editor [style*="font-size: 15px"] { font-size: var(--media-editor-font-size-15, 15px) !important; }
+.media-editor-richtext-preview [style*="font-size: 16px"],
+.media-editor-canvas-smart-editor [style*="font-size: 16px"] { font-size: var(--media-editor-font-size-16, 16px) !important; }
+
+/* Rich text content is laid out at its real scene-pixel dimensions. Never use
+   CSS zoom together with a reduced width: that makes each word wrap per glyph. */
+.media-editor-richtext-preview {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: #fff;
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.05;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+}
+
+.media-editor-richtext-preview .post-text,
+.media-editor-richtext-preview .post-text p,
+.media-editor-richtext-preview .post-text li,
+.media-editor-richtext-preview .post-text span,
+.media-editor-richtext-preview .post-text h1,
+.media-editor-richtext-preview .post-text h2,
+.media-editor-richtext-preview .post-text h3,
+.media-editor-richtext-preview > p {
+  box-sizing: border-box;
+  max-width: 100%;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+  -webkit-text-stroke: inherit;
+  paint-order: stroke fill;
+  margin-top: 0;
+  margin-bottom: 0.15em;
+}
+
+.media-editor-richtext-preview img.micro-sticker,
+.media-editor-richtext-preview video.micro-sticker {
+  display: inline-block;
+  width: 1.2em !important;
+  height: 1.2em !important;
+  max-width: 1.2em !important;
+  max-height: 1.2em !important;
+  object-fit: contain;
+  vertical-align: -0.15em;
+}
+
+.media-editor-richtext-live-editor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+  pointer-events: auto;
+}
+
+.media-editor-canvas-smart-editor {
+  position: relative;
+  color: #fff;
+  background: transparent;
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  line-height: 1.05;
+}
+
+.media-editor-canvas-editor-content {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  color: #fff;
+  background: transparent;
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+  -webkit-text-stroke: inherit;
+  paint-order: stroke fill;
+}
+
+.media-editor-canvas-editor-content .ProseMirror,
+.media-editor-canvas-prosemirror {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  outline: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+  -webkit-text-stroke: inherit;
+  paint-order: stroke fill;
+}
+
+.media-editor-canvas-editor-content .ProseMirror p,
+.media-editor-canvas-editor-content .ProseMirror h1,
+.media-editor-canvas-editor-content .ProseMirror h2,
+.media-editor-canvas-editor-content .ProseMirror h3 {
+  max-width: 100%;
+  margin: 0 0 0.15em;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+}
+
+.media-editor-canvas-editor-content .ProseMirror img.micro-sticker,
+.media-editor-canvas-editor-content .ProseMirror video.micro-sticker {
+  display: inline-block;
+  width: 1.2em !important;
+  height: 1.2em !important;
+  max-width: 1.2em !important;
+  max-height: 1.2em !important;
+  object-fit: contain;
+  vertical-align: -0.15em;
+}
+
+.media-editor-richtext-preview ul[data-type="taskList"],
+.media-editor-canvas-editor-content ul[data-type="taskList"] {
+  list-style: none !important;
+  padding-left: 0.15em !important;
+  margin: 0.15em 0 !important;
+}
+
+.media-editor-richtext-preview ul[data-type="taskList"] li,
+.media-editor-canvas-editor-content ul[data-type="taskList"] li {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  margin: 0.12em 0 !important;
+  padding: 0 !important;
+  font: inherit;
+  line-height: inherit;
+}
+
+.media-editor-richtext-preview ul[data-type="taskList"] label,
+.media-editor-canvas-editor-content ul[data-type="taskList"] label {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin: 0;
+  line-height: 1;
+}
+
+.media-editor-richtext-preview ul[data-type="taskList"] label input[type="checkbox"],
+.media-editor-canvas-editor-content ul[data-type="taskList"] label input[type="checkbox"] {
+  appearance: auto;
+  accent-color: #ffffff;
+  width: 0.9em !important;
+  height: 0.9em !important;
+  min-width: 0.9em !important;
+  min-height: 0.9em !important;
+  margin: 0;
+  vertical-align: middle;
+}
+
+.media-editor-richtext-placeholder {
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  text-align: center;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.media-editor-richtext-drag-handle,
+.media-editor-richtext-done {
+  position: absolute;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 4px;
+  color: #fff;
+  background: rgba(20, 20, 22, 0.88);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  font: 12px/1.2 Tahoma, sans-serif;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.media-editor-richtext-drag-handle {
+  transform-origin: top left;
+  top: 4px;
+  left: 4px;
+  cursor: move;
+}
+
+.media-editor-richtext-done {
+  transform-origin: top right;
+  right: 4px;
+  top: 4px;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 16px;
+}
+
+.media-editor-richtext-done:hover,
+.media-editor-richtext-drag-handle:hover {
+  background: rgba(38, 99, 156, 0.95);
+}
+
+.media-editor-sticker-picker-portal {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.35));
+}
+
+/* Responsive editor dock: tool rail + compact sheet controls. */
+.media-editor-mobile-tool-rail > button {
+  width: auto !important;
+  min-width: 62px;
+  min-height: 56px;
+  padding: 6px 8px !important;
+  flex: 0 0 auto;
+  border-right: 1px solid var(--border-color, rgba(128, 128, 128, 0.25));
+  font-size: 10px !important;
+}
+
+.media-editor-mobile-tool-rail > button span {
+  max-width: 76px;
+  line-height: 1.1;
+}
+
+.media-editor-mobile-sheet {
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  max-height: min(48dvh, 420px);
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 767px) {
+  .media-editor-dialog {
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+  }
+
+  .media-editor-body {
+    height: calc(100dvh - 36px) !important;
+    max-height: calc(100dvh - 36px) !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .media-editor-quick-actions {
+    top: 8px !important;
+    right: 8px !important;
+    max-width: calc(100vw - 16px);
+    gap: 3px !important;
+    padding: 4px !important;
+    transform: scale(0.92);
+    transform-origin: top right;
+  }
+}
+
+
+/* Dedicated sticker tool: use the complete settings pane, not a 252x268 mini picker. */
+.media-editor-sticker-panel {
+  width: 100%;
+  height: min(62dvh, 620px);
+  min-height: 420px;
+  min-width: 0;
+}
+.media-editor-sticker-panel > div:last-child {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+@media (max-width: 767px) {
+  .media-editor-sticker-panel {
+    height: min(39dvh, 320px);
+    min-height: 220px;
+  }
+}
