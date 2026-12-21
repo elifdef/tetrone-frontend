@@ -2,15 +2,17 @@ import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router";
 import { useTranslation } from 'react-i18next';
 import Button from "../../ui/Button";
-import ShareToChatModal from '@features/chat/components/modals/ShareToChatModal';
+import { useShareEntity } from '@features/sharing/hooks/useShareEntity';
+import ShareTriggerButton from '@features/sharing/components/ShareTriggerButton';
+import { SharedUserCard } from '@features/sharing/components/cards';
 
 export default function ProfileActions({
     user, sameUser, loading, status, isBlockedByMe, isBlockedByTarget,
     onFriendAction, onBlockAction, onReportAction, onOpenChat, isBanned, className = ""
 }) {
     const { t } = useTranslation();
+    const { openShareModal, shareModals } = useShareEntity();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const menuRef = useRef(null);
 
     useEffect(() => {
@@ -21,24 +23,31 @@ export default function ProfileActions({
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
+    const profilePreview = <SharedUserCard user={user} interactive={false} />;
+
+    const buildProfileShareTarget = (titlePreview) => ({
+        type: 'user',
+        id: user.username,
+        titlePreview,
+        wallPreview: profilePreview,
+    });
+
     const containerClass = `flex gap-2 w-full ${className || 'flex-col'}`;
 
     if (sameUser) {
+        const ownTitlePreview = `@${user.username}`;
         return (
             <div className={containerClass}>
                 <Link to="/settings" className="no-underline w-full">
                     <Button variant="primary" className="w-full text-center justify-center">{t('action.edit')}</Button>
                 </Link>
-                <Button variant="secondary" className="w-full text-center justify-center" onClick={() => setIsShareModalOpen(true)}>
-                    {t('profile.menu.share_profile')}
-                </Button>
-                <ShareToChatModal
-                    isOpen={isShareModalOpen}
-                    onClose={() => setIsShareModalOpen(false)}
-                    shareableType="user"
-                    shareableId={user.username}
-                    titlePreview={`@${user.username}`}
+                <ShareTriggerButton
+                    variant="button"
+                    className="w-full"
+                    label={t('profile.menu.share_profile')}
+                    onClick={() => openShareModal(buildProfileShareTarget(ownTitlePreview))}
                 />
+                {shareModals}
             </div>
         );
     }
@@ -69,6 +78,8 @@ export default function ProfileActions({
         actionFn();
         setIsMenuOpen(false);
     };
+
+    const targetTitlePreview = `${user.first_name || ''} ${user.last_name || ''} (@${user.username})`.trim();
 
     return (
         <div className={containerClass}>
@@ -103,12 +114,11 @@ export default function ProfileActions({
                                 {getFriendActionLabel()}
                             </button>
                         )}
-                        <button
-                            className="bg-transparent border-none text-left px-2 py-1 text-[11px] text-text-main cursor-pointer hover:bg-theme-link hover:text-white"
-                            onClick={() => handleAction(() => setIsShareModalOpen(true))}
-                        >
-                            {t('profile.menu.share_profile')}
-                        </button>
+                        <ShareTriggerButton
+                            variant="menu-item"
+                            label={t('profile.menu.share_profile')}
+                            onClick={() => handleAction(() => openShareModal(buildProfileShareTarget(targetTitlePreview)))}
+                        />
                         <button
                             className="bg-transparent border-none text-left px-2 py-1 text-[11px] text-text-main cursor-pointer hover:bg-theme-link hover:text-white"
                             onClick={() => handleAction(onReportAction)}
@@ -125,13 +135,7 @@ export default function ProfileActions({
                 )}
             </div>
 
-            <ShareToChatModal
-                isOpen={isShareModalOpen}
-                onClose={() => setIsShareModalOpen(false)}
-                shareableType="user"
-                shareableId={user.username}
-                titlePreview={`${user.first_name || ''} ${user.last_name || ''} (@${user.username})`.trim()}
-            />
+            {shareModals}
         </div>
     );
 }

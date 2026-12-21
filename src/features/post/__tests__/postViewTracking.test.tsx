@@ -51,11 +51,7 @@ vi.mock('@components/modals/ReportModal', () => ({
     default: () => null,
 }));
 
-vi.mock('@features/post/modals/RepostModal', () => ({
-    default: () => null,
-}));
-
-vi.mock('@features/chat/components/modals/ShareToChatModal', () => ({
+vi.mock('@features/sharing/components/ShareEntityModal', () => ({
     default: () => null,
 }));
 

@@ -6,7 +6,10 @@ import Button from '@ui/Button';
 import { CloseIcon, GroupIcon } from '@ui/Icons';
 import RichText from '@common/RichText';
 import userService from '@/services/user.service';
-import { parseRichText } from '../../utils/messageParser';
+import { useShareEntity } from '@features/sharing/hooks/useShareEntity';
+import ShareTriggerButton from '@features/sharing/components/ShareTriggerButton';
+import { SharedChatCard } from '@features/sharing/components/cards';
+import { getPlainText, parseRichText } from '../../utils/messageParser';
 import type { ChatData, ChatRoleValue } from '@/types/chat';
 import type { TipTapDoc, UserData } from '@/types/user';
 
@@ -44,6 +47,7 @@ export default function GroupInfoSection({
     onClose,
 }: GroupInfoSectionProps) {
     const { t } = useTranslation();
+    const { openShareModal, shareModals } = useShareEntity();
     const [inviteUsername, setInviteUsername] = useState<string>('');
     const [memberSearch, setMemberSearch] = useState<string>('');
     const [remoteUsers, setRemoteUsers] = useState<UserData[]>([]);
@@ -76,6 +80,7 @@ export default function GroupInfoSection({
     const canInvite = Boolean(
         onInviteMember && (isGroupAdmin || chat.my_permissions?.add_members)
     );
+    const canShareChat = Boolean(currentUser && !chat.is_saved);
 
     const participantUsernames = useMemo(() => {
         const set = new Set<string>();
@@ -230,6 +235,33 @@ export default function GroupInfoSection({
                                     {t('chat.settings.slow_mode_badge', { seconds: chat.slow_mode_seconds })}
                                 </span>
                             )}
+                        </div>
+                    )}
+                    {canShareChat && (
+                        <div className="flex items-center justify-center mt-[10px]">
+                            <ShareTriggerButton
+                                variant="inline"
+                                onClick={() =>
+                                    openShareModal({
+                                        type: 'chat',
+                                        id: chat.slug,
+                                        titlePreview: getPlainText(chat.title),
+                                        wallPreview: (
+                                            <SharedChatCard
+                                                chat={{
+                                                    slug: chat.slug,
+                                                    is_group: chat.is_group,
+                                                    title: chat.title,
+                                                    description: chat.description,
+                                                    avatar: chat.avatar,
+                                                    participants_count: chat.participants_count,
+                                                }}
+                                                interactive={false}
+                                            />
+                                        ),
+                                    })
+                                }
+                            />
                         </div>
                     )}
                 </div>
@@ -391,6 +423,7 @@ export default function GroupInfoSection({
                     })}
                 </div>
             </div>
+            {shareModals}
         </div>
     );
 }

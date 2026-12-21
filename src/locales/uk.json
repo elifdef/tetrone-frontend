@@ -120,8 +120,8 @@
     "view": "Переглянути",
     "vote": "Проголосувати",
     "write_post": "Написати пост...",
-    "share_to_chat": "Відправити у чат"
-  },
+    "share_to_chat": "Відправити у чат",
+    "share_to_wall": "Поділитися на стіні"  },
   "activity": {
     "filter_by_date": "Фільтр за датою: {{date}}",
     "clear_date": "Скинути дату",
@@ -473,6 +473,12 @@
     "ERR_PAYLOAD_DECRYPTION_FAILED": "Не вдалося розшифрувати payload",
     "ERR_PAYLOAD_ENCRYPTION_FAILED": "Не вдалося зашифрувати payload",
     "ERR_PAYLOAD_INVALID_STRUCTURE": "Некоректна структура payload",
+    "ERR_PERMISSION_SHARE_CHAT": "Немає дозволу ділитися бесідами",
+    "ERR_PERMISSION_SHARE_COMMENT": "Немає дозволу ділитися коментарями",
+    "ERR_PERMISSION_SHARE_POST": "Немає дозволу ділитися постами",
+    "ERR_PERMISSION_SHARE_SPACE": "Немає дозволу ділитися просторами",
+    "ERR_PERMISSION_SHARE_STICKER_PACK": "Немає дозволу ділитися наборами стікерів",
+    "ERR_PERMISSION_SHARE_USER": "Немає дозволу ділитися профілями",
     "ERR_POLL_ALREADY_CLOSED": "Опитування вже закрито",
     "ERR_POLL_ANONYMOUS": "Опитування анонімне",
     "ERR_POLL_CLOSED": "Опитування закрито",
@@ -1502,7 +1508,16 @@
     "video_cover_auto": "Авто з кадру відео",
     "video_cover_select": "+ Прев'ю відео",
     "video_cover_change": "Змінити прев'ю",
-    "video_cover_remove": "Видалити прев'ю"
+    "video_cover_remove": "Видалити прев'ю",
+    "share_to_wall_title": "Поділитися на стіні",
+    "share_to_wall_submit": "Поділитися",
+    "share_to_wall_success": "Запис успішно додано на вашу стіну!",
+    "share_to_wall_as_space_success": "Запис успішно додано на стіну простору!",
+    "share_target_label": "Стіна для публікації",
+    "share_target_own_wall": "Моя стіна",
+    "repost_modal_title": "Репост на стіну",
+    "repost_submit": "Репостувати",
+    "repost_as_space_success": "Запис успішно додано на стіну простору!"
   },
   "privacy": {
     "account_is_private": "Цей акаунт закритий",
@@ -2534,7 +2549,9 @@
       "open_profile": "Профіль",
       "shared_space": "Простір",
       "shared_sticker_pack": "Набір стікерів",
-      "shared_chat": "Бесіда"
+      "shared_chat": "Бесіда",
+      "chat_group_label": "Група",
+      "chat_private_label": "Діалог"
     },
     "share": {
       "title": "Поділитися у повідомлення",
@@ -2619,6 +2636,24 @@
       "privacy_closed": "Закритий",
       "members_count": "{{count}} учасн.",
       "stickers_count": "{{count}} стікерів"
+    },
+    "permissions": {
+      "send_messages": "Надсилати повідомлення",
+      "send_photos": "Надсилати фото",
+      "send_videos": "Надсилати відео",
+      "send_documents": "Надсилати документи",
+      "send_stickers": "Надсилати стікери",
+      "send_links": "Надсилати посилання",
+      "send_share_users": "Ділитися профілями",
+      "send_share_posts": "Ділитися постами",
+      "send_share_comments": "Ділитися коментарями",
+      "send_share_spaces": "Ділитися просторами",
+      "send_share_sticker_packs": "Ділитися наборами стікерів",
+      "send_share_chats": "Ділитися бесідами",
+      "add_members": "Додавати учасників",
+      "pin_messages": "Закріплювати повідомлення",
+      "edit_own_tags": "Редагувати власні теги",
+      "change_info": "Змінювати інформацію групи"
     },
     "forward_source": {
       "from_group": "з бесіди «{{title}}»"

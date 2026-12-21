@@ -7,7 +7,7 @@ import WallPostList from '../components/WallPostList';
 import AttachBar from '../components/AttachBar';
 import MediaPreviews from '../components/MediaPreviews';
 import YouTubePreviews from '../components/YouTubePreviews';
-import RepostModal from '../components/modals/RepostModal';
+import ShareEntityModal from '@features/sharing/components/ShareEntityModal';
 import PostService from '@features/post/services/post.service';
 import { AuthContext, type AuthContextValue } from '@context/AuthContext';
 import type { TipTapDoc } from '@/types/tiptap';
@@ -46,9 +46,45 @@ vi.mock('@/services/sticker.service', () => ({
 
 vi.mock('@/services/space.service', () => ({
     default: {
-        getSpacesList: () => ({
+        getSpacesList: (params?: { tab?: string }) => ({
             onSuccess: (cb: (res: { spaces: unknown[] }) => void) => {
-                cb({ spaces: [{ username: 'dev_club', name: 'Dev Club', avatar: null }] });
+                const managed = [
+                    {
+                        username: 'dev_club',
+                        name: 'Dev Club',
+                        avatar: null,
+                        is_member: true,
+                        member_role: 'owner',
+                        posting_rule: 'all',
+                    },
+                ];
+                const member = [
+                    {
+                        username: 'dev_club',
+                        name: 'Dev Club',
+                        avatar: null,
+                        is_member: true,
+                        member_role: 'owner',
+                        posting_rule: 'all',
+                    },
+                    {
+                        username: 'member_space',
+                        name: 'Member Space',
+                        avatar: null,
+                        is_member: true,
+                        member_role: 'member',
+                        posting_rule: 'all',
+                    },
+                    {
+                        username: 'admin_only_space',
+                        name: 'Admin Only Space',
+                        avatar: null,
+                        is_member: true,
+                        member_role: 'member',
+                        posting_rule: 'admins',
+                    },
+                ];
+                cb({ spaces: params?.tab === 'my' ? member : managed });
                 return { onError: () => ({}) };
             },
         }),
@@ -310,9 +346,10 @@ describe('UserWall, Attachment Controls & RepostModal', () => {
         render(
             <AuthContext.Provider value={authContextValue}>
                 <QueryClientProvider client={queryClient}>
-                    <RepostModal
+                    <ShareEntityModal
                         isOpen={true}
                         onClose={onClose}
+                        initialTab="wall"
                         post={{ id: 'orig_99' }}
                         onRepostSuccess={onRepostSuccess}
                     />
@@ -339,5 +376,108 @@ describe('UserWall, Attachment Controls & RepostModal', () => {
         });
         expect(onRepostSuccess).toHaveBeenCalledWith({ id: 'rep_2' });
         expect(onClose).toHaveBeenCalled();
+    });
+
+    it('shares a non-post entity to a member space wall as the regular user', async () => {
+        const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const authContextValue = {
+            user: { username: 'andrii', first_name: 'Андрій', last_name: 'Берник', avatar: null },
+            isAuthenticated: true,
+        } as unknown as AuthContextValue;
+
+        const createSpy = vi
+            .spyOn(PostService, 'create')
+            .mockResolvedValueOnce({ ok: true, code: 'POST_CREATED', post: { id: 'shared_1' } } as never);
+
+        const onClose = vi.fn();
+
+        render(
+            <AuthContext.Provider value={authContextValue}>
+                <QueryClientProvider client={queryClient}>
+                    <ShareEntityModal
+                        isOpen={true}
+                        onClose={onClose}
+                        initialTab="wall"
+                        shareable={{ type: 'space', id: 'target_space' }}
+                        wallPreview={<div>Shared space preview</div>}
+                    />
+                </QueryClientProvider>
+            </AuthContext.Provider>
+        );
+
+        const targetSelect = await screen.findByLabelText('post.share_target_label');
+        expect(screen.getByText(/Member Space/)).toBeInTheDocument();
+        expect(screen.queryByText(/Admin Only Space/)).not.toBeInTheDocument();
+
+        fireEvent.change(targetSelect, { target: { value: 'member_space' } });
+        fireEvent.click(screen.getByText('post.share_to_wall_submit'));
+
+        await waitFor(() => {
+            expect(createSpy).toHaveBeenCalledWith({
+                payload: null,
+                author_username: 'andrii',
+                target_username: 'member_space',
+                can_comment: true,
+                shareable_type: 'space',
+                shareable_id: 'target_space',
+            });
+        });
+        expect(onClose).toHaveBeenCalled();
+    });
+
+    it('allows selecting a managed space identity and clears it when switching back to own wall', async () => {
+        const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const authContextValue = {
+            user: { username: 'andrii', first_name: 'Андрій', last_name: 'Берник', avatar: null },
+            isAuthenticated: true,
+        } as unknown as AuthContextValue;
+
+        const createSpy = vi
+            .spyOn(PostService, 'create')
+            .mockResolvedValue({ ok: true, code: 'POST_CREATED', post: { id: 'rep_space' } } as never);
+
+        render(
+            <AuthContext.Provider value={authContextValue}>
+                <QueryClientProvider client={queryClient}>
+                    <ShareEntityModal
+                        isOpen={true}
+                        onClose={vi.fn()}
+                        initialTab="wall"
+                        post={{ id: 'orig_77' }}
+                    />
+                </QueryClientProvider>
+            </AuthContext.Provider>
+        );
+
+        const targetSelect = (await screen.findByLabelText('post.share_target_label')) as HTMLSelectElement;
+        const identityButton = screen.getByTitle('editor.write_as');
+        fireEvent.click(identityButton);
+        fireEvent.click(screen.getByText('Dev Club', { selector: 'span' }));
+
+        expect(targetSelect.value).toBe('dev_club');
+        fireEvent.click(screen.getByText('post.repost_submit'));
+
+        await waitFor(() => {
+            expect(createSpy).toHaveBeenLastCalledWith({
+                payload: null,
+                original_post_id: 'orig_77',
+                author_username: 'dev_club',
+                target_username: 'dev_club',
+                can_comment: true,
+            });
+        });
+
+        fireEvent.change(targetSelect, { target: { value: '' } });
+        fireEvent.click(screen.getByText('post.repost_submit'));
+
+        await waitFor(() => {
+            expect(createSpy).toHaveBeenLastCalledWith({
+                payload: null,
+                original_post_id: 'orig_77',
+                author_username: 'andrii',
+                target_username: null,
+                can_comment: true,
+            });
+        });
     });
 });

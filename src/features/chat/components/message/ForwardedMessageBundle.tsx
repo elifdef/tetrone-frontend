@@ -7,6 +7,7 @@ import NestedForwardChain from './NestedForwardChain';
 import MessageContent from './MessageContent';
 import { getUsernameColorStyle } from '../utils/usernameColor';
 import { getPlainText } from '../utils/messageParser';
+import { isSafeUrl } from '../utils/chatMediaExtractor';
 import type { ChatData, ChatMessageItem } from '@/types/chat';
 import type { TipTapDoc, UserData } from '@/types/user';
 
@@ -77,7 +78,7 @@ export default React.memo(function ForwardedMessageBundle({
                         <div className="w-[30px] shrink-0">
                             {!isSameOrigAuthor &&
                                 (isGroupAuthor ? (
-                                    orig?.group_avatar ? (
+                                    orig?.group_avatar && isSafeUrl(orig.group_avatar) ? (
                                         <img
                                             src={orig.group_avatar}
                                             alt=""
@@ -121,7 +122,7 @@ export default React.memo(function ForwardedMessageBundle({
                                     )}
                                     {!isGroupAuthor && groupTitleText && (
                                         <span className="inline-flex items-center gap-[4px] text-[10px] text-text-muted">
-                                            {orig?.group_avatar && (
+                                            {orig?.group_avatar && isSafeUrl(orig.group_avatar) && (
                                                 <img
                                                     src={orig.group_avatar}
                                                     alt=""

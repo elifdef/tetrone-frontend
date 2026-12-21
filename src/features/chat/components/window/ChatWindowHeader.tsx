@@ -1,9 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { useSocket } from '@context/SocketContext';
 import { useDateFormatter } from '@hooks/useDateFormatter';
+import { useAuth } from '@/app/providers/auth-context';
+import { useShareEntity } from '@features/sharing/hooks/useShareEntity';
+import ShareTriggerButton from '@features/sharing/components/ShareTriggerButton';
+import { SharedChatCard } from '@features/sharing/components/cards';
 import Avatar from '@ui/Avatar';
 import Button from '@ui/Button';
 import ChatTitle from '../common/ChatTitle';
+import { getPlainText } from '../utils/messageParser';
 import { PencilTypingIcon, SavedMessagesIcon } from '@ui/Icons.jsx';
 import type { ChatData } from '@/types/chat';
 
@@ -34,6 +39,8 @@ export default function ChatWindowHeader({
 }: ChatWindowHeaderProps) {
     const { t } = useTranslation();
     const formatDate = useDateFormatter();
+    const { user: authUser } = useAuth();
+    const { openShareModal, shareModals } = useShareEntity();
     const socket = useSocket() as { onlineUsers?: string[] } | null;
     const onlineUsers = socket?.onlineUsers ?? [];
 
@@ -130,15 +137,43 @@ export default function ChatWindowHeader({
                         </Button>
                     </div>
                 ) : (
-                    <button
-                        type="button"
-                        onClick={toggleSearch}
-                        className="text-[11px] text-theme-link hover:underline bg-transparent border-none cursor-pointer"
-                    >
-                        {t('chat.actions.search_placeholder')}
-                    </button>
+                    <>
+                        {authUser && activeChat.is_group && !activeChat.is_saved && (
+                            <ShareTriggerButton
+                                variant="inline"
+                                onClick={() =>
+                                    openShareModal({
+                                        type: 'chat',
+                                        id: activeChat.slug,
+                                        titlePreview: getPlainText(activeChat.title),
+                                        wallPreview: (
+                                            <SharedChatCard
+                                                chat={{
+                                                    slug: activeChat.slug,
+                                                    is_group: activeChat.is_group,
+                                                    title: activeChat.title,
+                                                    description: activeChat.description,
+                                                    avatar: activeChat.avatar,
+                                                    participants_count: activeChat.participants_count,
+                                                }}
+                                                interactive={false}
+                                            />
+                                        ),
+                                    })
+                                }
+                            />
+                        )}
+                        <button
+                            type="button"
+                            onClick={toggleSearch}
+                            className="text-[11px] text-theme-link hover:underline bg-transparent border-none cursor-pointer"
+                        >
+                            {t('chat.actions.search_placeholder')}
+                        </button>
+                    </>
                 )}
             </div>
+            <div onClick={(e) => e.stopPropagation()}>{shareModals}</div>
         </div>
     );
 }

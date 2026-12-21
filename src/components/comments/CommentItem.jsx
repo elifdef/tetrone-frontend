@@ -3,7 +3,10 @@ import { Link, useLocation } from "react-router";
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDateFormatter } from '../../hooks/useDateFormatter';
-import { EditIcon, DeleteIcon, ReplyIcon, RepostIcon, ReportIcon, DotsIcon, LikeIcon } from '../ui/Icons';
+import { useShareEntity } from '@features/sharing/hooks/useShareEntity';
+import ShareTriggerButton from '@features/sharing/components/ShareTriggerButton';
+import { SharedCommentCard } from '@features/sharing/components/cards';
+import { EditIcon, DeleteIcon, ReplyIcon, ReportIcon, DotsIcon, LikeIcon } from '../ui/Icons';
 import RichText from '../common/RichText';
 import SmartEditor from '../editor/SmartEditor';
 import { isEditorEmpty } from '../../utils/editorHelpers';
@@ -15,7 +18,6 @@ import { notifyError } from '../common/Notify';
 import { triggerStickerConfetti } from '../../utils/confetti';
 import StickerPicker from '../editor/StickerPicker';
 import ReportModal from '../modals/ReportModal';
-import ShareToChatModal from '@features/chat/components/modals/ShareToChatModal';
 
 export default function CommentItem({ comment, currentUser, onDelete, onEdit, onAddComment, depth = 1 }) {
     const { t } = useTranslation();
@@ -23,6 +25,7 @@ export default function CommentItem({ comment, currentUser, onDelete, onEdit, on
     const location = useLocation();
     const commentRef = useRef(null);
     const queryClient = useQueryClient();
+    const { openShareModal, shareModals } = useShareEntity();
 
     const isOwner = currentUser && currentUser.username === comment.user.username;
     const canReport = currentUser && !isOwner;
@@ -37,7 +40,6 @@ export default function CommentItem({ comment, currentUser, onDelete, onEdit, on
     const [isReplying, setIsReplying] = useState(false);
 
     const [showPicker, setShowPicker] = useState(false);
-    const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const hideTimeout = useRef(null);
     const menuRef = useRef(null);
 
@@ -166,6 +168,13 @@ export default function CommentItem({ comment, currentUser, onDelete, onEdit, on
         }
     };
 
+    const buildCommentShareTarget = () => ({
+        type: 'comment',
+        id: comment.id,
+        titlePreview: `${comment.user.first_name || comment.user.username}`,
+        wallPreview: <SharedCommentCard comment={comment} interactive={false} />,
+    });
+
     const hasChildren = comment.children && comment.children.length > 0;
     const avatarSizeClass = depth === 1 ? 'w-[40px] h-[40px]' : 'w-[32px] h-[32px]';
     const dropItemClass = "bg-transparent border-none py-[6px] px-[12px] flex items-center gap-[6px] text-left cursor-pointer transition-colors whitespace-nowrap text-[11px] w-full outline-none text-text-main hover:bg-bg-page hover:text-theme-link";
@@ -200,7 +209,6 @@ export default function CommentItem({ comment, currentUser, onDelete, onEdit, on
                                 </span>
                             )}
                         </span>
-                        
 
                         {(isOwner || canReport) && !isEditing && (
                             <div className="relative ml-auto px-[4px] cursor-pointer text-text-muted hover:text-text-main flex items-center" ref={menuRef}>
@@ -249,7 +257,7 @@ export default function CommentItem({ comment, currentUser, onDelete, onEdit, on
                         )}
                     </div>
 
-                   {comment.reactions && comment.reactions.length > 0 && (
+                    {comment.reactions && comment.reactions.length > 0 && (
                         <div id={`comment-reactions-${comment.id}`} className="flex flex-wrap items-center gap-[4px] mb-[6px]">
                             {comment.reactions.map((r) => (
                                 <button
@@ -290,9 +298,9 @@ export default function CommentItem({ comment, currentUser, onDelete, onEdit, on
                                 <div className="absolute bottom-full left-0 mb-[5px] z-[9999]">
                                     <StickerPicker
                                         compact={true}
-                                        onSelect={(sticker) => { 
-                                            setShowPicker(false); 
-                                            handleToggleReaction(sticker); 
+                                        onSelect={(sticker) => {
+                                            setShowPicker(false);
+                                            handleToggleReaction(sticker);
                                         }}
                                     />
                                 </div>
@@ -309,17 +317,14 @@ export default function CommentItem({ comment, currentUser, onDelete, onEdit, on
                                     <ReplyIcon width={14} height={14} /> {t('action.comment')}
                                 </button>
 
-                                <button
-                                    type="button"
-                                    className="bg-transparent border-none text-text-muted text-[11px] flex items-center gap-[4px] p-0 cursor-pointer hover:underline outline-none"
-                                    onClick={() => setIsShareModalOpen(true)}
-                                >
-                                    <RepostIcon width={14} height={14} /> {t('action.share_to_chat')}
-                                </button>
+                                <ShareTriggerButton
+                                    variant="inline"
+                                    className="!text-text-muted hover:!text-theme-link"
+                                    onClick={() => openShareModal(buildCommentShareTarget())}
+                                />
                             </>
                         )}
                     </div>
-                    
 
                     {isReplying && (
                         <div className="mt-[10px] pt-[10px] border-t border-border">
@@ -357,13 +362,7 @@ export default function CommentItem({ comment, currentUser, onDelete, onEdit, on
                 targetId={comment.id}
             />
 
-            <ShareToChatModal
-                isOpen={isShareModalOpen}
-                onClose={() => setIsShareModalOpen(false)}
-                shareableType="comment"
-                shareableId={comment.id}
-                titlePreview={`${comment.user.first_name || comment.user.username}`}
-            />
+            {shareModals}
         </div>
     );
 }

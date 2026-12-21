@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import RichText from '@common/RichText';
+import { getShareDeletedKey } from '@features/sharing/utils/sharePermissions';
 import { parseRichText, getPlainText, hasRichContent } from '../utils/messageParser';
 import type { ChatMessageItem, PendingForwardState, SharedEntityData } from '@/types/chat';
 import type { TipTapDoc } from '@/types/tiptap';
-import type { UserData } from '@/types/user';
 
 export type { PendingForwardState };
 
@@ -23,39 +23,67 @@ const CloseSmallSvg = () => (
     </svg>
 );
 
-function getShareablePreview(shareable: SharedEntityData | null | undefined, t: TFunction): string | null {
+function asDocOrString(value: unknown): TipTapDoc | string | null {
+    if (typeof value === 'string') return value;
+    if (typeof value === 'object' && value !== null && 'type' in value) {
+        return value as TipTapDoc;
+    }
+    return null;
+}
+
+function getShareablePreview(
+    shareable: SharedEntityData | null | undefined,
+    t: TFunction
+): string | null {
     if (!shareable) return null;
-    const type = shareable.type;
-    const rawData = (shareable.data ?? shareable) as Record<string, unknown>;
-
-    if (type === 'post' || shareable.post) {
-        const post = (shareable.post ?? rawData) as { text?: TipTapDoc | string | null };
-        const textPreview = getPlainText(post?.text);
-        return textPreview
-            ? `${t('chat.badges.post')}: ${textPreview}`
-            : t('chat.badges.post');
+    if (shareable.is_deleted) {
+        return t(getShareDeletedKey(shareable.type));
     }
 
-    if (type === 'comment' || shareable.comment) {
-        const comment = (shareable.comment ?? rawData) as {
-            content?: TipTapDoc | string | null;
-            text?: TipTapDoc | string | null;
-        };
-        const textPreview = getPlainText(comment?.content || comment?.text);
-        return textPreview
-            ? `${t('chat.badges.forwarded_comment')}: ${textPreview}`
-            : t('chat.badges.forwarded_comment');
+    switch (shareable.type) {
+        case 'post': {
+            const textPreview = getPlainText(asDocOrString(shareable.post?.content));
+            return textPreview
+                ? `${t('chat.badges.post')}: ${textPreview}`
+                : t('chat.badges.post');
+        }
+        case 'comment': {
+            const textPreview = getPlainText(shareable.comment?.content);
+            return textPreview
+                ? `${t('chat.badges.forwarded_comment')}: ${textPreview}`
+                : t('chat.badges.forwarded_comment');
+        }
+        case 'user': {
+            const fullName =
+                [shareable.user?.first_name, shareable.user?.last_name]
+                    .filter(Boolean)
+                    .join(' ') || shareable.user?.username;
+            return fullName
+                ? `${t('chat.badges.shared_profile')}: ${fullName}`
+                : t('chat.badges.shared_profile');
+        }
+        case 'space': {
+            const spaceName = shareable.space?.name || shareable.space?.username;
+            return spaceName
+                ? `${t('chat.badges.shared_space')}: ${spaceName}`
+                : t('chat.badges.shared_space');
+        }
+        case 'sticker_pack': {
+            const packTitle =
+                shareable.sticker_pack?.title || shareable.sticker_pack?.short_name;
+            return packTitle
+                ? `${t('chat.badges.shared_sticker_pack')}: ${packTitle}`
+                : t('chat.badges.shared_sticker_pack');
+        }
+        case 'chat': {
+            const chatTitle = getPlainText(shareable.chat?.title);
+            return chatTitle
+                ? `${t('chat.badges.shared_chat')}: ${chatTitle}`
+                : t('chat.badges.shared_chat');
+        }
+        default:
+            return t('chat.badges.forwarded_message');
     }
-
-    if (type === 'user' || type === 'profile' || shareable.user) {
-        const user = (shareable.user ?? rawData) as Partial<UserData>;
-        const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.username;
-        return fullName
-            ? `${t('chat.badges.shared_profile')}: ${fullName}`
-            : t('chat.badges.shared_profile');
-    }
-
-    return t('chat.badges.forwarded_message');
 }
 
 export default function ComposerReplyEditBanner({
@@ -67,7 +95,9 @@ export default function ComposerReplyEditBanner({
 }: ComposerReplyEditBannerProps) {
     const { t } = useTranslation();
 
-    const hasForward = Boolean(pendingForward?.messageUuids && pendingForward.messageUuids.length > 0);
+    const hasForward = Boolean(
+        pendingForward?.messageUuids && pendingForward.messageUuids.length > 0
+    );
     if (!replyingTo && !editingMessage && !hasForward) return null;
 
     if (hasForward && pendingForward) {
@@ -75,8 +105,10 @@ export default function ComposerReplyEditBanner({
         const firstItem = pendingForward.items?.[0];
         const firstHasRich = hasRichContent(firstItem?.text);
         const fallbackLabel = firstItem
-            ? (getShareablePreview(firstItem.shareable, t) ||
-                (firstItem.files?.length ? `[${firstItem.files[0].name || t('chat.badges.file')}]` : ''))
+            ? getShareablePreview(firstItem.shareable, t) ||
+              (firstItem.files?.length
+                  ? `[${firstItem.files[0].name || t('chat.badges.file')}]`
+                  : '')
             : '';
 
         return (

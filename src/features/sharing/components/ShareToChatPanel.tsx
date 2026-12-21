@@ -1,30 +1,34 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import ChatService from '@/services/chat.service';
-import Modal from '@components/modals/Modal';
 import RichText from '@common/RichText';
 import Avatar from '@ui/Avatar';
 import Button from '@ui/Button';
 import { GroupIcon } from '@ui/Icons';
-import { getPlainText, parseRichText, toTipTapDoc } from '@/features/chat/components/utils/messageParser';
+import {
+    getPlainText,
+    parseRichText,
+    toTipTapDoc,
+} from '@/features/chat/components/utils/messageParser';
 import { notifySuccess, notifyError } from '@common/Notify';
-import type { ChatData } from '@/types/chat';
+import { getChatShareDisabledReasonKey } from '../utils/sharePermissions';
+import type { ChatData, SharedEntityType } from '@/types/chat';
 
-export interface ShareToChatModalProps {
-    isOpen: boolean;
-    onClose: () => void;
-    shareableType: 'post' | 'comment' | 'user' | 'space' | 'sticker_pack' | 'chat' | string;
-    shareableId: string | number | null | undefined;
+export interface ShareToChatPanelProps {
+    shareableType: SharedEntityType;
+    shareableId: string | number;
     titlePreview?: string;
+    onClose: () => void;
+    onBusyChange?: (busy: boolean) => void;
 }
 
-export default function ShareToChatModal({
-    isOpen,
-    onClose,
+export default function ShareToChatPanel({
     shareableType,
     shareableId,
     titlePreview = '',
-}: ShareToChatModalProps) {
+    onClose,
+    onBusyChange,
+}: ShareToChatPanelProps) {
     const { t } = useTranslation();
     const [chats, setChats] = useState<ChatData[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
@@ -33,7 +37,14 @@ export default function ShareToChatModal({
     const [commentText, setCommentText] = useState<string>('');
 
     useEffect(() => {
-        if (!isOpen) return undefined;
+        onBusyChange?.(Boolean(sendingSlug));
+    }, [sendingSlug, onBusyChange]);
+
+    useEffect(() => () => {
+        onBusyChange?.(false);
+    }, [onBusyChange]);
+
+    useEffect(() => {
         let isCancelled = false;
 
         setLoading(true);
@@ -50,14 +61,18 @@ export default function ShareToChatModal({
             })
             .onError((err) => {
                 if (isCancelled) return;
-                notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
+                notifyError(
+                    err?.code
+                        ? t(`code.${err.code}`, { defaultValue: t('error.save_failed') })
+                        : t('error.save_failed')
+                );
                 setLoading(false);
             });
 
         return () => {
             isCancelled = true;
         };
-    }, [isOpen, t]);
+    }, [shareableType, shareableId, t]);
 
     const filteredChats = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();
@@ -76,72 +91,49 @@ export default function ShareToChatModal({
             const name = chat.is_saved
                 ? t('chat.saved_messages').toLowerCase()
                 : chat.is_group
-                    ? getPlainText(chat.title).toLowerCase()
-                    : `${chat.target_user?.first_name || ''} ${chat.target_user?.last_name || ''} ${chat.target_user?.username || ''}`.toLowerCase();
+                  ? getPlainText(chat.title).toLowerCase()
+                  : `${chat.target_user?.first_name || ''} ${chat.target_user?.last_name || ''} ${chat.target_user?.username || ''}`.toLowerCase();
 
             return name.includes(q);
         });
     }, [chats, searchQuery, t]);
 
-    const handleSendToChat = (chatSlug: string) => {
-        if (sendingSlug || shareableId === null || shareableId === undefined || shareableId === '') return;
-        setSendingSlug(chatSlug);
+    const hasValidShareableId =
+        shareableId !== null && shareableId !== undefined && shareableId !== '';
+
+    const handleSendToChat = (chat: ChatData) => {
+        if (sendingSlug || !hasValidShareableId) return;
+        if (getChatShareDisabledReasonKey(chat, shareableType) !== null) return;
+
+        setSendingSlug(chat.slug);
 
         const trimmed = commentText.trim();
         const richDoc = trimmed ? toTipTapDoc(trimmed) : null;
 
-        ChatService.sendMessage(
-            chatSlug,
-            richDoc,
-            [],
-            { type: shareableType, id: shareableId }
-        )
+        ChatService.sendMessage(chat.slug, richDoc, [], {
+            type: shareableType,
+            id: shareableId,
+        })
             .onSuccess((res) => {
-                notifySuccess(t(`code.${res.code}`));
+                if (res.code) {
+                    notifySuccess(t(`code.${res.code}`));
+                }
                 setSendingSlug(null);
                 onClose();
             })
             .onError((err) => {
-                notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
+                notifyError(
+                    err?.code
+                        ? t(`code.${err.code}`, { defaultValue: t('error.save_failed') })
+                        : t('error.save_failed')
+                );
                 setSendingSlug(null);
             });
     };
 
-    const getEntityLabel = (): string => {
-        switch (shareableType) {
-            case 'post':
-                return t('chat.share.type_post');
-            case 'comment':
-                return t('chat.share.type_comment');
-            case 'user':
-                return t('chat.share.type_user');
-            case 'space':
-                return t('chat.share.type_space');
-            case 'sticker_pack':
-                return t('chat.share.type_sticker_pack');
-            case 'chat':
-                return t('chat.share.type_chat');
-            default:
-                return t('chat.share.title');
-        }
-    };
-
-    const modalFooter = (
-        <Button variant="secondary" onClick={onClose}>
-            {t('action.cancel')}
-        </Button>
-    );
-
     return (
-        <Modal
-            isOpen={isOpen}
-            onClose={onClose}
-            title={getEntityLabel()}
-            sizeClass="modal-md"
-            bodyClassName="!p-0 flex flex-col max-h-[75vh]"
-            footer={modalFooter}
-        >
-            <div className="p-[10px] border-b border-border flex flex-col gap-[8px] bg-bg-page">
+        <div className="flex flex-col flex-1 min-h-0">
+            <div className="shrink-0 p-[10px] border-b border-border flex flex-col gap-[8px] bg-bg-page">
                 {titlePreview && (
                     <div className="text-[11px] text-text-muted truncate border-l-[2px] border-theme-link pl-[6px]">
                         {titlePreview}
@@ -177,11 +169,25 @@ export default function ShareToChatModal({
                 ) : (
                     filteredChats.map((chat) => {
                         const isSending = sendingSlug === chat.slug;
+                        const disabledReasonKey = getChatShareDisabledReasonKey(
+                            chat,
+                            shareableType
+                        );
+                        const isDisabled = Boolean(disabledReasonKey);
+                        const disabledReasonText = disabledReasonKey
+                            ? t(disabledReasonKey)
+                            : undefined;
 
                         return (
                             <div
                                 key={chat.slug}
-                                className="flex items-center justify-between gap-[8px] px-[12px] py-[8px] hover:bg-bg-hover transition-colors"
+                                data-chat-slug={chat.slug}
+                                aria-disabled={isDisabled || undefined}
+                                className={`flex items-center justify-between gap-[8px] px-[12px] py-[8px] transition-colors ${
+                                    isDisabled
+                                        ? 'opacity-60 bg-bg-page/50'
+                                        : 'hover:bg-bg-hover'
+                                }`}
                             >
                                 <div className="flex items-center gap-[8px] min-w-0 flex-1">
                                     {chat.is_group ? (
@@ -219,18 +225,31 @@ export default function ShareToChatModal({
                                                 ''
                                             )}
                                         </div>
-                                        {!chat.is_saved && !chat.is_group && chat.target_user?.username && (
-                                            <div className="text-[10px] text-text-muted truncate">
-                                                @{chat.target_user.username}
+                                        {disabledReasonText ? (
+                                            <div className="text-[10px] text-theme-error truncate">
+                                                {disabledReasonText}
                                             </div>
+                                        ) : (
+                                            !chat.is_saved &&
+                                            !chat.is_group &&
+                                            chat.target_user?.username && (
+                                                <div className="text-[10px] text-text-muted truncate">
+                                                    @{chat.target_user.username}
+                                                </div>
+                                            )
                                         )}
                                     </div>
                                 </div>
 
                                 <Button
                                     variant="primary"
-                                    disabled={Boolean(sendingSlug) || shareableId === null || shareableId === undefined || shareableId === ''}
-                                    onClick={() => handleSendToChat(chat.slug)}
+                                    disabled={
+                                        Boolean(sendingSlug) ||
+                                        !hasValidShareableId ||
+                                        isDisabled
+                                    }
+                                    title={disabledReasonText}
+                                    onClick={() => handleSendToChat(chat)}
                                     className="shrink-0 text-[10px] px-[10px] py-[4px]"
                                 >
                                     {isSending ? t('common.loading') : t('chat.share.send_btn')}
@@ -240,6 +259,12 @@ export default function ShareToChatModal({
                     })
                 )}
             </div>
-        </Modal>
+
+            <div className="shrink-0 bg-bg-page border-t border-border py-[10px] px-[15px] flex justify-end items-center gap-[10px]">
+                <Button variant="secondary" onClick={onClose} disabled={Boolean(sendingSlug)}>
+                    {t('action.cancel')}
+                </Button>
+            </div>
+        </div>
     );
 }

@@ -16,6 +16,7 @@ export interface MessageReplyQuoteProps {
     isClusterStart?: boolean;
     isClusterEnd?: boolean;
     onScrollToMessage?: (uuid: string) => void;
+    currentUsername?: string | null;
     depth?: number;
 }
 
@@ -32,6 +33,7 @@ export default function MessageReplyQuote({
     isClusterStart = false,
     isClusterEnd = false,
     onScrollToMessage,
+    currentUsername,
     depth = 0,
 }: MessageReplyQuoteProps) {
     const { t } = useTranslation();
@@ -54,6 +56,7 @@ export default function MessageReplyQuote({
                         isClusterStart={idx === 0}
                         isClusterEnd={idx === replyTo.length - 1}
                         onScrollToMessage={onScrollToMessage}
+                        currentUsername={currentUsername}
                         depth={depth + 1}
                     />
                 ))}
@@ -157,7 +160,10 @@ export default function MessageReplyQuote({
 
                 {replyTo.shareable && (
                     <div onClick={(e) => e.stopPropagation()}>
-                        <MessageShareableCard shareable={replyTo.shareable} />
+                        <MessageShareableCard
+                            shareable={replyTo.shareable}
+                            currentUsername={currentUsername}
+                        />
                     </div>
                 )}
 

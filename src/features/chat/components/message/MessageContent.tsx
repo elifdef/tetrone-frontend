@@ -60,6 +60,7 @@ export default React.memo(function MessageContent({
                     isClusterStart={false}
                     isClusterEnd={false}
                     onScrollToMessage={activeChat?.onScrollToMessage}
+                    currentUsername={myself?.username}
                 />
             )}
 

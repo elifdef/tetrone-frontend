@@ -4,6 +4,10 @@ import { Link } from 'react-router';
 import SpaceService from '@/services/space.service';
 import NotificationSettingsService from '@/services/notification.settings.service';
 import { SpaceContext, isSpaceStaffRole } from '@/context/space-context';
+import { useAuth } from '@/app/providers/auth-context';
+import { useShareEntity } from '@features/sharing/hooks/useShareEntity';
+import ShareTriggerButton from '@features/sharing/components/ShareTriggerButton';
+import { SharedSpaceCard } from '@features/sharing/components/cards';
 import { notifyError, notifySuccess } from '@/components/common/Notify';
 import Avatar from '@/components/ui/Avatar';
 
@@ -14,6 +18,8 @@ interface SpaceRightSidebarProps {
 const SpaceRightSidebar = ({ currentTab }: SpaceRightSidebarProps) => {
     const { t } = useTranslation();
     const { space, updateSpace, isOwner, canManageSettings, canManageInvites, canManageMembers } = useContext(SpaceContext);
+    const { user: authUser } = useAuth();
+    const { openShareModal, shareModals } = useShareEntity();
     const [isLoading, setIsLoading] = useState(false);
     const [isMuteLoading, setIsMuteLoading] = useState(false);
 
@@ -159,6 +165,23 @@ const SpaceRightSidebar = ({ currentTab }: SpaceRightSidebarProps) => {
                                 : t('spaces.mute_notifications')}
                     </button>
                 )}
+                {authUser && (
+                    <div className="pt-[4px] border-t border-dashed border-border">
+                        <ShareTriggerButton
+                            variant="sidebar"
+                            onClick={() =>
+                                openShareModal({
+                                    type: 'space',
+                                    id: space.username,
+                                    titlePreview: space.name,
+                                    wallPreview: (
+                                        <SharedSpaceCard space={space} interactive={false} />
+                                    ),
+                                })
+                            }
+                        />
+                    </div>
+                )}
             </div>
 
             {canViewContent && (
@@ -257,6 +280,7 @@ const SpaceRightSidebar = ({ currentTab }: SpaceRightSidebarProps) => {
                     </div>
                 </div>
             )}
+            {shareModals}
         </div>
     );
 };

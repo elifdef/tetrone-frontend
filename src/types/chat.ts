@@ -41,9 +41,9 @@ export interface ChatPermissionsData {
     send_share_users: boolean;
     send_share_posts: boolean;
     send_share_comments: boolean;
-    send_share_spaces?: boolean;
-    send_share_sticker_packs?: boolean;
-    send_share_chats?: boolean;
+    send_share_spaces: boolean;
+    send_share_sticker_packs: boolean;
+    send_share_chats: boolean;
     add_members: boolean;
     pin_messages: boolean;
     edit_own_tags: boolean;

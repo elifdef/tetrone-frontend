@@ -1,7 +1,8 @@
-import { memo, useRef, useState, type MouseEvent } from 'react';
+import { memo, useRef, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePostActions } from '../hooks/usePostActions';
 import { usePostViewTracker } from '../hooks/usePostViewTracker';
+import { useShareEntity } from '@features/sharing/hooks/useShareEntity';
 import PostHeader from './PostHeader';
 import PostContent from './content/PostContent';
 import PostFooter from './PostFooter';
@@ -9,13 +10,39 @@ import ReportModal from '@components/modals/ReportModal';
 import { notifyError } from '@common/Notify';
 import { triggerStickerConfetti } from '@utils/confetti';
 import { PinIcon } from '@ui/Icons';
-import ShareToChatModal from '@features/chat/components/modals/ShareToChatModal';
+import MessageShareableCard from '@features/chat/components/MessageShareableCard';
 import PostService from '@features/post/services/post.service';
-import RepostModal from '@/features/post/components/modals/RepostModal';
 import type { PostReactionItem, PostEntity, PostItemProps } from '@features/post/types/post';
+import type { SharedEntityData } from '@/types/chat';
 import PostFeedDebugBar from '@components/debug/PostFeedDebugBar';
 
 export type { PostReactionItem, PostEntity as PostViewModel, PostItemProps };
+
+function areShareablesEqual(
+    prev?: SharedEntityData | null,
+    next?: SharedEntityData | null
+): boolean {
+    if (prev === next) return true;
+    if (!prev || !next) return false;
+    if (prev.type !== next.type) return false;
+    if (prev.is_deleted !== next.is_deleted) return false;
+    if (prev.id !== next.id) return false;
+    if (prev.exists !== next.exists) return false;
+    if (prev.post?.id !== next.post?.id) return false;
+    if (prev.comment?.id !== next.comment?.id) return false;
+    if (prev.user?.username !== next.user?.username) return false;
+    if (prev.space?.username !== next.space?.username) return false;
+    if (prev.space?.name !== next.space?.name) return false;
+    if (prev.space?.avatar !== next.space?.avatar) return false;
+    if (prev.space?.members_count !== next.space?.members_count) return false;
+    if (prev.sticker_pack?.short_name !== next.sticker_pack?.short_name) return false;
+    if (prev.sticker_pack?.title !== next.sticker_pack?.title) return false;
+    if (prev.sticker_pack?.stickers_count !== next.sticker_pack?.stickers_count) return false;
+    if (prev.chat?.slug !== next.chat?.slug) return false;
+    if (prev.chat?.title !== next.chat?.title) return false;
+    if (prev.chat?.participants_count !== next.chat?.participants_count) return false;
+    return true;
+}
 
 const PostItem = ({
     post,
@@ -39,10 +66,6 @@ const PostItem = ({
 
     const {
         postData,
-        isReposting,
-        isRepostModalOpen,
-        openRepostModal,
-        closeRepostModal,
         handleRepostCreated,
         isReportModalOpen,
         setIsReportModalOpen,
@@ -50,8 +73,11 @@ const PostItem = ({
         toggleLike,
     } = usePostActions(post, readonly, onLikeToggle, onRepostSuccess);
 
+    const { isShareOpen, openShareToChat, openShareToWall, shareModals } = useShareEntity();
+
     const isScheduled = postData.is_published === false;
-    const showPinnedHighlight = Boolean(postData.is_pinned) && !isInner && !isFeed && !isScheduled;
+    const showPinnedHighlight =
+        Boolean(postData.is_pinned) && !isInner && !isFeed && !isScheduled;
 
     usePostViewTracker(
         containerRef,
@@ -60,7 +86,13 @@ const PostItem = ({
         !isInner && !isScheduled
     );
 
-    const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+    const buildShareTarget = () => ({
+        type: 'post' as const,
+        id: postData.id,
+        post: postData,
+        titlePreview: `#${postData.id}`,
+        onRepostSuccess: handleRepostCreated,
+    });
 
     const handleToggleReaction = async (
         stickerPayload: number | string | { id: number | string; url?: string },
@@ -126,7 +158,9 @@ const PostItem = ({
                 return;
             }
             if (res) {
-                updateLocalPost({ reactions: res.reactions || (res.post ? res.post.reactions : []) });
+                updateLocalPost({
+                    reactions: res.reactions || (res.post ? res.post.reactions : []),
+                });
             } else {
                 updateLocalPost({ reactions: previousReactions });
                 notifyError(t('code.ERR_NETWORK'));
@@ -172,7 +206,11 @@ const PostItem = ({
                 currentUsername={currentUsername}
                 onEdit={onEdit}
                 onDelete={onDelete}
-                onReport={!isInner && !readonly && !isScheduled ? () => setIsReportModalOpen(true) : undefined}
+                onReport={
+                    !isInner && !readonly && !isScheduled
+                        ? () => setIsReportModalOpen(true)
+                        : undefined
+                }
                 readonly={readonly}
                 isAdmin={isAdmin}
                 onPublishNow={onPublishNow}
@@ -194,10 +232,23 @@ const PostItem = ({
                 />
             </div>
 
+            {postData.shareable && (
+                <div className="pl-[60px] max-md:pl-[10px] mb-[5px]">
+                    <MessageShareableCard
+                        shareable={postData.shareable}
+                        currentUsername={currentUsername}
+                    />
+                </div>
+            )}
+
             {postData.is_repost && (
                 <div
                     className="ml-[60px] pl-[10px] border-l-[2px]"
-                    style={originalAuthorColor ? { borderLeftColor: originalAuthorColor } : undefined}
+                    style={
+                        originalAuthorColor
+                            ? { borderLeftColor: originalAuthorColor }
+                            : undefined
+                    }
                 >
                     {postData.original_post_id && postData.original_post && depth < 3 ? (
                         <PostItem
@@ -240,9 +291,9 @@ const PostItem = ({
                     onToggleReaction={handleToggleReaction}
                     reactions={postData.reactions}
                     onLike={toggleLike}
-                    onRepost={openRepostModal}
-                    onShareToChat={() => setIsShareModalOpen(true)}
-                    isReposting={isReposting}
+                    onRepost={() => openShareToWall(buildShareTarget())}
+                    onShareToChat={() => openShareToChat(buildShareTarget())}
+                    isReposting={isShareOpen}
                     readonly={readonly}
                     isGuest={!currentUsername}
                 />
@@ -256,19 +307,7 @@ const PostItem = ({
                         targetType="post"
                         targetId={postData.id}
                     />
-                    <RepostModal
-                        isOpen={isRepostModalOpen}
-                        onClose={closeRepostModal}
-                        post={postData}
-                        onRepostSuccess={handleRepostCreated}
-                    />
-                    <ShareToChatModal
-                        isOpen={isShareModalOpen}
-                        onClose={() => setIsShareModalOpen(false)}
-                        shareableType="post"
-                        shareableId={postData.id}
-                        titlePreview={`#${postData.id}`}
-                    />
+                    {shareModals}
                 </>
             )}
         </div>
@@ -280,11 +319,16 @@ export default memo(PostItem, (prevProps, nextProps) => {
     if (prevProps.post.likes_count !== nextProps.post.likes_count) return false;
     if (prevProps.post.comments_count !== nextProps.post.comments_count) return false;
     if (prevProps.post.reposts_count !== nextProps.post.reposts_count) return false;
+    if (prevProps.post.shareable_type !== nextProps.post.shareable_type) return false;
+    if (prevProps.post.shareable_id !== nextProps.post.shareable_id) return false;
+    if (!areShareablesEqual(prevProps.post.shareable, nextProps.post.shareable)) return false;
     if (prevProps.post.is_liked !== nextProps.post.is_liked) return false;
     if (prevProps.post.is_published !== nextProps.post.is_published) return false;
     if (prevProps.post.is_pinned !== nextProps.post.is_pinned) return false;
-    if (JSON.stringify(prevProps.post.reactions) !== JSON.stringify(nextProps.post.reactions)) return false;
-    if (JSON.stringify(prevProps.post.content) !== JSON.stringify(nextProps.post.content)) return false;
+    if (JSON.stringify(prevProps.post.reactions) !== JSON.stringify(nextProps.post.reactions))
+        return false;
+    if (JSON.stringify(prevProps.post.content) !== JSON.stringify(nextProps.post.content))
+        return false;
     if (prevProps.post.attachments !== nextProps.post.attachments) return false;
     if (prevProps.post.recent_comments !== nextProps.post.recent_comments) return false;
     if (prevProps.currentUsername !== nextProps.currentUsername) return false;
@@ -292,7 +336,8 @@ export default memo(PostItem, (prevProps, nextProps) => {
     if (prevProps.post.views_count !== nextProps.post.views_count) return false;
     if (prevProps.viewToken !== nextProps.viewToken) return false;
     if (prevProps.post.view_token !== nextProps.post.view_token) return false;
-    if (JSON.stringify(prevProps.post.feed_debug) !== JSON.stringify(nextProps.post.feed_debug)) return false;
+    if (JSON.stringify(prevProps.post.feed_debug) !== JSON.stringify(nextProps.post.feed_debug))
+        return false;
     if (prevProps.isFeed !== nextProps.isFeed) return false;
     return true;
 });

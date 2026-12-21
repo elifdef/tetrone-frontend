@@ -42,6 +42,17 @@ const createUser = (overrides: Partial<UserData> & { username: string }): UserDa
     ...overrides,
 });
 
+const shareMocks = vi.hoisted(() => ({
+    openShareModal: vi.fn(),
+}));
+
+vi.mock('@features/sharing/hooks/useShareEntity', () => ({
+    useShareEntity: () => ({
+        ...shareMocks,
+        shareModals: <div data-testid="share-modals" />,
+    }),
+}));
+
 const ownerUser = createUser({ username: 'owner_user', first_name: 'Олег', last_name: 'Адмін' });
 const friendOne = createUser({ username: 'friend_one', first_name: 'Іван', last_name: 'Друг' });
 const strangerTwo = createUser({ username: 'stranger_two', first_name: 'Марія', last_name: 'Нова' });
@@ -199,5 +210,91 @@ describe('GroupInfoSection', () => {
 
         expect(screen.queryByText('chat.info_modal.add_member')).not.toBeInTheDocument();
         expect(screen.queryByText('chat.info_modal.kick')).not.toBeInTheDocument();
+    });
+
+    it('shows chat share actions for groups with at least three participants and triggers share modals', () => {
+        const sharedChat: ChatData = {
+            ...baseGroupChat,
+            participants_count: 3,
+        };
+
+        render(
+            <MemoryRouter>
+                <GroupInfoSection
+                    chat={sharedChat}
+                    currentUser={ownerUser}
+                    friendsList={[]}
+                />
+            </MemoryRouter>
+        );
+
+        fireEvent.click(screen.getByText('action.share_to_chat'));
+        expect(shareMocks.openShareToChat).toHaveBeenCalledWith({
+            type: 'chat',
+            id: sharedChat.slug,
+            titlePreview: 'Тест бесіда',
+        });
+
+        fireEvent.click(screen.getByText('action.share_to_wall'));
+        expect(shareMocks.openShareToWall).toHaveBeenCalledWith(expect.objectContaining({
+            type: 'chat',
+            id: sharedChat.slug,
+        }));
+        expect(screen.getByTestId('share-modals')).toBeInTheDocument();
+    });
+
+    it('hides chat share actions when the group has fewer than three participants', () => {
+        render(
+            <MemoryRouter>
+                <GroupInfoSection
+                    chat={{ ...baseGroupChat, participants_count: 2 }}
+                    currentUser={ownerUser}
+                    friendsList={[]}
+                />
+            </MemoryRouter>
+        );
+
+        expect(screen.queryByText('action.share_to_chat')).not.toBeInTheDocument();
+        expect(screen.queryByText('action.share_to_wall')).not.toBeInTheDocument();
+    });it('shows unified share button for groups including fewer than three participants and triggers openShareModal', () => {
+        const sharedChat: ChatData = {
+            ...baseGroupChat,
+            participants_count: 2,
+        };
+
+        render(
+            <MemoryRouter>
+                <GroupInfoSection
+                    chat={sharedChat}
+                    currentUser={ownerUser}
+                    friendsList={[]}
+                />
+            </MemoryRouter>
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'action.share' }));
+        expect(shareMocks.openShareModal).toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: 'chat',
+                id: sharedChat.slug,
+                titlePreview: 'Тест бесіда',
+                wallPreview: expect.anything(),
+            })
+        );
+        expect(screen.getByTestId('share-modals')).toBeInTheDocument();
+    });
+
+    it('hides share button for saved chat', () => {
+        render(
+            <MemoryRouter>
+                <GroupInfoSection
+                    chat={{ ...baseGroupChat, is_saved: true, participants_count: 3 }}
+                    currentUser={ownerUser}
+                    friendsList={[]}
+                />
+            </MemoryRouter>
+        );
+
+        expect(screen.queryByRole('button', { name: 'action.share' })).not.toBeInTheDocument();
     });
 });

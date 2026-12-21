@@ -7,6 +7,10 @@ import StickerService from '@features/stickers/service/sticker.service';
 import Button from '@ui/Button';
 import Modal from '@components/modals/Modal';
 import { useModal } from '@app/providers/modal-context';
+import { useAuth } from '@/app/providers/auth-context';
+import { useShareEntity } from '@features/sharing/hooks/useShareEntity';
+import ShareTriggerButton from '@features/sharing/components/ShareTriggerButton';
+import { SharedStickerPackCard } from '@features/sharing/components/cards';
 import {
     useStickerHoldPreview,
     StickerHoldPreviewOverlay,
@@ -31,6 +35,8 @@ export default function StickerPackModal({
 }: StickerPackModalProps) {
     const { t } = useTranslation();
     const { openPrompt } = useModal();
+    const { user: authUser } = useAuth();
+    const { openShareModal, shareModals } = useShareEntity();
     const [selectedSticker, setSelectedSticker] = useState<StickerItem | null>(null);
     const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
     const [isInstalled, setIsInstalled] = useState<boolean>(false);
@@ -147,7 +153,22 @@ export default function StickerPackModal({
             <div className="text-[10px] text-text-muted">
                 :{pack.short_name}:
             </div>
-            <div className="flex gap-[8px]">
+            <div className="flex flex-wrap justify-end gap-[8px]">
+                {authUser && (
+                    <ShareTriggerButton
+                        variant="button"
+                        onClick={() =>
+                            openShareModal({
+                                type: 'sticker_pack',
+                                id: pack.short_name,
+                                titlePreview: pack.title,
+                                wallPreview: (
+                                    <SharedStickerPackCard pack={pack} interactive={false} />
+                                ),
+                            })
+                        }
+                    />
+                )}
                 {!pack.is_owner && (
                     <Button
                         variant={isInstalled ? 'secondary' : 'primary'}
@@ -375,6 +396,7 @@ export default function StickerPackModal({
             </Modal>
 
             <StickerHoldPreviewOverlay sticker={previewSticker} />
+            {shareModals}
         </>
     );
 }

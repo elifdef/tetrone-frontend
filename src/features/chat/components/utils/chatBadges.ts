@@ -52,8 +52,7 @@ export const getAttachmentBadges = (
             label: t(labelKey),
             isPost: shareType === 'post',
         });
-        const sharedPost = chat.last_message_shareable.post as { poll?: unknown } | null | undefined;
-        if (shareType === 'post' && sharedPost?.poll) {
+        if (shareType === 'post' && chat.last_message_shareable.post?.poll) {
             badges.push({
                 key: 'poll',
                 label: t('chat.badges.poll'),

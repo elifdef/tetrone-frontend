@@ -1,5 +1,12 @@
+import type { ReactNode } from 'react';
 import type { TipTapDoc, UserData } from '@/types/user';
 import type { SpaceData, SpacePost } from '@/types/space';
+import type { SharedEntityData, SharedEntityType } from '@/types/chat';
+
+export interface ShareableEntityInput {
+    type: SharedEntityType;
+    id: string | number;
+}
 
 export interface PostAuthor {
     id?: number | string;
@@ -106,6 +113,9 @@ export interface PostEntity extends SpacePost {
     };
     poll?: PollData | null;
     original_post_id?: string | number | null;
+    shareable_type?: SharedEntityType | null;
+    shareable_id?: string | number | null;
+    shareable?: SharedEntityData | null;
     attachments?: PostAttachment[];
     created_at?: string | null;
     updated_at?: string | null;
@@ -149,6 +159,8 @@ export interface CreatePostPayload {
     target_username?: string | null;
     author_username?: string | null;
     original_post_id?: number | string | null;
+    shareable_type?: SharedEntityType | null;
+    shareable_id?: string | number | null;
     published_at?: string | Date | null;
     can_comment?: boolean;
     images?: PostUploadFile[];
@@ -235,7 +247,9 @@ export interface PollVotersModalProps {
 export interface RepostModalProps {
     isOpen: boolean;
     onClose: () => void;
-    post: PostEntity | null;
+    post?: PostEntity | null;
+    shareable?: ShareableEntityInput | null;
+    preview?: ReactNode;
     onRepostSuccess?: (createdPost?: SpacePost) => void;
 }
 

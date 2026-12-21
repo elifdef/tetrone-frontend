@@ -104,6 +104,11 @@ class PostService {
             target_username: data.target_username || null,
             author_username: data.author_username || null,
             original_post_id: data.original_post_id || null,
+            shareable_type: data.shareable_type ?? null,
+            shareable_id:
+                data.shareable_id !== undefined && data.shareable_id !== null
+                    ? String(data.shareable_id)
+                    : null,
             published_at:
                 data.published_at instanceof Date
                     ? data.published_at.toISOString()
@@ -120,6 +125,10 @@ class PostService {
             if (requestData.target_username) formData.append('target_username', requestData.target_username);
             if (requestData.author_username) formData.append('author_username', requestData.author_username);
             if (requestData.original_post_id) formData.append('original_post_id', String(requestData.original_post_id));
+            if (requestData.shareable_type && requestData.shareable_id !== null) {
+                formData.append('shareable_type', requestData.shareable_type);
+                formData.append('shareable_id', requestData.shareable_id);
+            }
             if (requestData.published_at) formData.append('published_at', requestData.published_at);
 
             formData.append('can_comment', requestData.can_comment ? '1' : '0');

@@ -4,6 +4,10 @@ import { Link } from 'react-router';
 import SpaceService from '@/services/space.service';
 import NotificationSettingsService from '@/services/notification.settings.service';
 import { SpaceContext, isSpaceStaffRole } from '@/context/space-context';
+import { useAuth } from '@/app/providers/auth-context';
+import { useShareEntity } from '@features/sharing/hooks/useShareEntity';
+import ShareTriggerButton from '@features/sharing/components/ShareTriggerButton';
+import { SharedSpaceCard } from '@features/sharing/components/cards';
 import { notifyError, notifySuccess } from '@/components/common/Notify';
 import Avatar from '@/components/ui/Avatar';
 import RichText from '@/components/common/RichText';
@@ -39,6 +43,8 @@ const cleanLabel = (text: string | undefined | null): string =>
 const SpaceMobileHeader = ({ currentTab }: SpaceMobileHeaderProps) => {
     const { t } = useTranslation();
     const { space, updateSpace, isOwner, canManageSettings, canManageInvites, canManageMembers } = useContext(SpaceContext);
+    const { user: authUser } = useAuth();
+    const { openShareModal, shareModals } = useShareEntity();
     const [isLoading, setIsLoading] = useState(false);
     const [isMuteLoading, setIsMuteLoading] = useState(false);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
@@ -242,6 +248,22 @@ const SpaceMobileHeader = ({ currentTab }: SpaceMobileHeaderProps) => {
                 >
                     {cleanLabel(t('spaces.info_type'))} {isDetailsOpen ? '▲' : '▼'}
                 </button>
+
+                {authUser && (
+                    <ShareTriggerButton
+                        variant="mobile"
+                        onClick={() =>
+                            openShareModal({
+                                type: 'space',
+                                id: space.username,
+                                titlePreview: space.name,
+                                wallPreview: (
+                                    <SharedSpaceCard space={space} interactive={false} />
+                                ),
+                            })
+                        }
+                    />
+                )}
             </div>
 
             {isDetailsOpen && (
@@ -347,6 +369,7 @@ const SpaceMobileHeader = ({ currentTab }: SpaceMobileHeaderProps) => {
                     )}
                 </nav>
             )}
+            {shareModals}
         </div>
     );
 };
