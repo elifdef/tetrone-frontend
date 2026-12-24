@@ -10,20 +10,6 @@ export interface SharedUserCardProps {
     className?: string;
 }
 
-const UserCardIcon = () => (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
-    </svg>
-);
-
-const ArrowOpenIcon = () => (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <line x1="7" y1="17" x2="17" y2="7" />
-        <polyline points="8 7 17 7 17 16" />
-    </svg>
-);
-
 export default function SharedUserCard({
     user,
     interactive = true,
@@ -40,82 +26,77 @@ export default function SharedUserCard({
 
     return (
         <div
-            className={`bg-bg-box border border-border overflow-hidden max-w-[360px] ${className}`}
+            className={`p-[2px] bg-bg-page border ${
+                isHidden ? 'border-dashed border-input-border' : 'border-input-border'
+            } max-w-[360px] ${className}`}
         >
-            <div className="flex items-center justify-between gap-[8px] px-[10px] py-[4px] bg-theme-header-bg border-b border-border">
-                <span className="inline-flex items-center gap-[5px] text-[10px] font-bold text-theme-link uppercase tracking-wider">
-                    <UserCardIcon />
-                    <span>{t('chat.badges.shared_profile')}</span>
-                </span>
-                {!isHidden && user.username && (
-                    <span className="text-[9px] text-text-muted truncate">
-                        @{user.username}
+            <div className="bg-bg-box border border-border overflow-hidden">
+                <div className="flex items-center justify-between gap-[8px] px-[9px] py-[4px] bg-rt-table-th-bg border-b border-rt-table-border">
+                    <span className="text-[9px] font-bold text-rt-table-th-text uppercase tracking-[0.4px] truncate">
+                        {t('chat.badges.shared_profile')}
                     </span>
-                )}
-            </div>
-
-            <div className="p-[10px] flex items-center gap-[10px]">
-                <div className="w-[46px] h-[46px] p-[2px] bg-bg-page border border-border shrink-0">
-                    {canLink ? (
-                        <Link to={profileLink} className="block w-full h-full">
-                            <Avatar
-                                user={user}
-                                className="w-full h-full object-cover block"
-                            />
-                        </Link>
-                    ) : (
-                        <Avatar
-                            user={user}
-                            className="w-full h-full object-cover block"
-                        />
-                    )}
-                </div>
-
-                <div className="min-w-0 flex-1 flex flex-col gap-[2px]">
-                    {canLink ? (
-                        <Link
-                            to={profileLink}
-                            className="text-[12px] font-bold text-theme-link hover:underline no-underline truncate"
-                            style={getUsernameColorStyle(
-                                user.personalization?.username_color
-                            )}
-                        >
-                            {fullName}
-                        </Link>
-                    ) : (
-                        <span
-                            className={`text-[12px] font-bold truncate ${
-                                isHidden ? 'text-text-muted' : 'text-text-main'
-                            }`}
-                            style={
-                                !isHidden
-                                    ? getUsernameColorStyle(
-                                          user.personalization?.username_color
-                                      )
-                                    : undefined
-                            }
-                        >
-                            {fullName}
-                        </span>
-                    )}
-
                     {!isHidden && user.username && (
-                        <span className="text-[10px] text-text-muted truncate">
+                        <span className="text-[10px] font-mono text-text-muted truncate">
                             @{user.username}
                         </span>
                     )}
                 </div>
 
-                {canLink && (
-                    <Link
-                        to={profileLink}
-                        aria-label={t('chat.badges.open_profile')}
-                        title={t('chat.badges.open_profile')}
-                        className="w-[26px] h-[26px] shrink-0 bg-bg-page border border-border text-theme-link hover:bg-theme-brand hover:text-white flex items-center justify-center transition-colors no-underline"
-                    >
-                        <ArrowOpenIcon />
-                    </Link>
-                )}
+                <div className="p-[9px] flex items-center gap-[10px]">
+                    <div className="w-[48px] h-[48px] p-[2px] bg-bg-page border border-input-border shrink-0">
+                        {canLink ? (
+                            <Link to={profileLink} className="block w-full h-full">
+                                <Avatar
+                                    user={user}
+                                    className="w-full h-full object-cover block"
+                                />
+                            </Link>
+                        ) : (
+                            <Avatar
+                                user={user}
+                                className="w-full h-full object-cover block"
+                            />
+                        )}
+                    </div>
+
+                    <div className="min-w-0 flex-1 flex flex-col items-start gap-[4px]">
+                        {canLink ? (
+                            <Link
+                                to={profileLink}
+                                className="text-[12px] font-bold text-theme-link hover:underline no-underline truncate max-w-full leading-[1.25]"
+                                style={getUsernameColorStyle(
+                                    user.personalization?.username_color
+                                )}
+                            >
+                                {fullName}
+                            </Link>
+                        ) : (
+                            <span
+                                className={`text-[12px] font-bold truncate max-w-full leading-[1.25] ${
+                                    isHidden ? 'text-text-muted italic' : 'text-text-main'
+                                }`}
+                                style={
+                                    !isHidden
+                                        ? getUsernameColorStyle(
+                                              user.personalization?.username_color
+                                          )
+                                        : undefined
+                                }
+                            >
+                                {fullName}
+                            </span>
+                        )}
+
+                        {canLink && (
+                            <Link
+                                to={profileLink}
+                                className="inline-block px-[8px] py-[2px] bg-bg-page border border-input-border text-[10px] font-bold text-theme-link hover:bg-nav-hover no-underline leading-tight transition-colors"
+                            >
+                                {t('chat.badges.open_profile')}
+                            </Link>
+                        )}
+                    </div>
+                </div>
             </div>
         </div>
     );

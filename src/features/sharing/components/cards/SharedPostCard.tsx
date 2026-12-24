@@ -10,15 +10,6 @@ export interface SharedPostCardProps {
     className?: string;
 }
 
-const ArticleIcon = () => (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
-        <rect x="3" y="4" width="18" height="16" />
-        <line x1="7" y1="9" x2="17" y2="9" />
-        <line x1="7" y1="13" x2="17" y2="13" />
-        <line x1="7" y1="17" x2="12" y2="17" />
-    </svg>
-);
-
 export default function SharedPostCard({
     post,
     currentUsername,
@@ -30,24 +21,23 @@ export default function SharedPostCard({
 
     return (
         <div
-            className={`bg-bg-box border border-border border-t-[2px] border-t-theme-link max-w-[540px] overflow-hidden ${className}`}
+            className={`bg-bg-box border border-input-border border-t-[3px] border-t-theme-brand max-w-[540px] overflow-hidden ${className}`}
         >
-            <div className="flex items-center justify-between gap-[8px] px-[10px] py-[5px] bg-theme-header-bg border-b border-border">
-                <span className="inline-flex items-center gap-[5px] text-[10px] font-bold text-theme-link uppercase tracking-wider">
-                    <ArticleIcon />
-                    <span>{t('chat.badges.forwarded_post')}</span>
+            <div className="flex items-center justify-between gap-[8px] px-[10px] py-[5px] bg-section-bg border-b border-border">
+                <span className="text-[10px] font-bold text-section-text uppercase tracking-[0.4px] truncate">
+                    {t('chat.badges.forwarded_post')}
                 </span>
                 {interactive && hasPostId && (
                     <Link
                         to={`/post/${post.id}`}
-                        className="text-[10px] text-theme-link hover:underline no-underline shrink-0"
+                        className="px-[7px] py-[2px] bg-bg-box border border-input-border text-[10px] font-bold text-theme-link hover:bg-nav-hover no-underline shrink-0 leading-tight transition-colors"
                     >
                         {t('chat.badges.open_post')}
                     </Link>
                 )}
             </div>
 
-            <div className="p-[8px] bg-bg-page">
+            <div className="p-[7px] bg-bg-page">
                 <PostItem
                     post={post}
                     isInner={true}

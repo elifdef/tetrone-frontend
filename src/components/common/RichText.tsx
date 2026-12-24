@@ -244,17 +244,49 @@ const RichText = React.memo(function RichText({ text, className = 'post-text', l
             langSpan.textContent = langName;
 
             const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
             copyBtn.className = 'bg-transparent border-none cursor-pointer flex items-center gap-[4px] p-[2px] transition-colors hover:opacity-70 outline-none';
             copyBtn.style.color = 'var(--theme-link)';
-            copyBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span class="text-[9px] font-bold">Copy</span>`;
+
+            const svgNs = 'http://www.w3.org/2000/svg';
+            const copyIcon = document.createElementNS(svgNs, 'svg');
+            copyIcon.setAttribute('width', '12');
+            copyIcon.setAttribute('height', '12');
+            copyIcon.setAttribute('viewBox', '0 0 24 24');
+            copyIcon.setAttribute('fill', 'none');
+            copyIcon.setAttribute('stroke', 'currentColor');
+            copyIcon.setAttribute('stroke-width', '2');
+            copyIcon.setAttribute('stroke-linecap', 'round');
+            copyIcon.setAttribute('stroke-linejoin', 'round');
+
+            const rect = document.createElementNS(svgNs, 'rect');
+            rect.setAttribute('x', '9');
+            rect.setAttribute('y', '9');
+            rect.setAttribute('width', '13');
+            rect.setAttribute('height', '13');
+            rect.setAttribute('rx', '2');
+            rect.setAttribute('ry', '2');
+
+            const path = document.createElementNS(svgNs, 'path');
+            path.setAttribute('d', 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1');
+
+            copyIcon.appendChild(rect);
+            copyIcon.appendChild(path);
+
+            const copyLabel = document.createElement('span');
+            copyLabel.className = 'text-[9px] font-bold';
+            const defaultCopyText = t('action.copy');
+            copyLabel.textContent = defaultCopyText;
+
+            copyBtn.appendChild(copyIcon);
+            copyBtn.appendChild(copyLabel);
 
             copyBtn.onclick = () => {
                 void navigator.clipboard.writeText(codeBlock.textContent ?? '').then(() => {
-                    const span = copyBtn.querySelector('span');
-                    if (span) span.textContent = t('action.copied');
+                    copyLabel.textContent = t('action.copied');
                     copyBtn.style.color = 'var(--theme-success)';
                     setTimeout(() => {
-                        if (span) span.textContent = 'Copy';
+                        copyLabel.textContent = defaultCopyText;
                         copyBtn.style.color = 'var(--theme-link)';
                     }, 2000);
                 });
@@ -373,8 +405,8 @@ const RichText = React.memo(function RichText({ text, className = 'post-text', l
                 e.preventDefault();
                 e.stopPropagation();
                 const username = mentionEl.getAttribute('data-id') || mentionEl.textContent?.replace(/^@/, '').trim();
-                if (username) {
-                    navigate(`/${username}`);
+                if (username && username !== '.' && username !== '..' && /^[a-zA-Z0-9_.-]+$/.test(username)) {
+                    navigate(`/${encodeURIComponent(username)}`);
                 }
                 return;
             }
@@ -382,8 +414,10 @@ const RichText = React.memo(function RichText({ text, className = 'post-text', l
             if (target && target.classList.contains('hashtag-link')) {
                 e.preventDefault();
                 e.stopPropagation();
-                const tag = target.getAttribute('data-hashtag');
-                navigate(`/?tab=global&hashtag=${tag}`);
+                const tag = target.getAttribute('data-hashtag')?.trim();
+                if (tag && /^#?[\p{L}\p{N}_]{1,100}$/u.test(tag)) {
+                    navigate(`/?tab=global&hashtag=${encodeURIComponent(tag.replace(/^#/, ''))}`);
+                }
                 return;
             }
 
@@ -398,7 +432,7 @@ const RichText = React.memo(function RichText({ text, className = 'post-text', l
                     if (match) packName = match[1];
                 }
 
-                if (!packName) return;
+                if (!packName || !/^[a-zA-Z0-9_-]{1,64}$/.test(packName)) return;
 
                 const rect = target.getBoundingClientRect();
                 const position: TooltipPosition = {

@@ -92,7 +92,7 @@ export interface ChatShareSummaryData {
     title: TipTapDoc | string | null;
     description?: TipTapDoc | string | null;
     avatar?: string | null;
-    participants_count: number;
+    participants_count?: number | null;
 }
 
 export interface SharedEntityData {

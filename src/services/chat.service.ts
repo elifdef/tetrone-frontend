@@ -35,11 +35,11 @@ export interface ShareableInput {
 
 const ChatService = {
     getChats: (): ApiRequestHandle<ChatListResponse> => {
-        return fetchClient<ChatListResponse>('/chat', { method: 'GET' });
+        return fetchClient<ChatListResponse>('/chats', { method: 'GET' });
     },
 
     initChat: (targetUsername: string): ApiRequestHandle<ChatInitResponse> => {
-        return fetchClient<ChatInitResponse>('/chat/init', {
+        return fetchClient<ChatInitResponse>('/chats/init', {
             method: 'POST',
             body: { target_username: targetUsername },
         });
@@ -61,7 +61,7 @@ const ChatService = {
             formData.append('avatar', avatarFile);
         }
 
-        return fetchClient<ChatInitResponse>('/chat/group', {
+        return fetchClient<ChatInitResponse>('/chats/group', {
             method: 'POST',
             body: formData,
         });
@@ -74,7 +74,7 @@ const ChatService = {
     ): ApiRequestHandle<ChatMessagesResponse> => {
         const dateParam = date ? `&date=${encodeURIComponent(date)}` : '';
         return fetchClient<ChatMessagesResponse>(
-            `/chat/${encodeURIComponent(slug)}/messages?page=${page}${dateParam}&_t=${Date.now()}`,
+            `/chats/${encodeURIComponent(slug)}/messages?page=${page}${dateParam}&_t=${Date.now()}`,
             {
                 method: 'GET',
             }
@@ -110,7 +110,7 @@ const ChatService = {
             }
         });
 
-        return fetchClient<ChatMessageResponse>(`/chat/${encodeURIComponent(slug)}/message`, {
+        return fetchClient<ChatMessageResponse>(`/chats/${encodeURIComponent(slug)}/message`, {
             method: 'POST',
             body: formData,
         });
@@ -138,7 +138,7 @@ const ChatService = {
         deletedMedia.forEach((fileName) => formData.append('deleted_media[]', fileName));
 
         return fetchClient<ChatMessageResponse>(
-            `/chat/${encodeURIComponent(slug)}/message/${encodeURIComponent(messageUuid)}/update`,
+            `/chats/${encodeURIComponent(slug)}/message/${encodeURIComponent(messageUuid)}/update`,
             {
                 method: 'POST',
                 body: formData,
@@ -148,7 +148,7 @@ const ChatService = {
 
     deleteMessage: (slug: string, messageUuid: string, forBoth = false): ApiRequestHandle<ChatDeleteResponse> => {
         return fetchClient<ChatDeleteResponse>(
-            `/chat/${encodeURIComponent(slug)}/message/${encodeURIComponent(messageUuid)}`,
+            `/chats/${encodeURIComponent(slug)}/message/${encodeURIComponent(messageUuid)}`,
             {
                 method: 'DELETE',
                 body: { for_both: forBoth },
@@ -162,7 +162,7 @@ const ChatService = {
         forBoth = false
     ): ApiRequestHandle<{ code: string; slug: string; count: number }> => {
         return fetchClient<{ code: string; slug: string; count: number }>(
-            `/chat/${encodeURIComponent(slug)}/messages/bulk-delete`,
+            `/chats/${encodeURIComponent(slug)}/messages/bulk-delete`,
             {
                 method: 'POST',
                 body: { message_uuids: messageUuids, for_both: forBoth },
@@ -176,7 +176,7 @@ const ChatService = {
         messageUuids: string[] = [],
         comment: TipTapDoc | string = ''
     ): ApiRequestHandle<ChatForwardResponse> => {
-        return fetchClient<ChatForwardResponse>(`/chat/${encodeURIComponent(targetSlug)}/forward`, {
+        return fetchClient<ChatForwardResponse>(`/chats/${encodeURIComponent(targetSlug)}/forward`, {
             method: 'POST',
             body: {
                 source_slug: sourceSlug,
@@ -191,7 +191,7 @@ const ChatService = {
         messageUuid: string
     ): ApiRequestHandle<ChatImportantMessageResponse> => {
         return fetchClient<ChatImportantMessageResponse>(
-            `/chat/${encodeURIComponent(slug)}/message/${encodeURIComponent(messageUuid)}/important`,
+            `/chats/${encodeURIComponent(slug)}/message/${encodeURIComponent(messageUuid)}/important`,
             {
                 method: 'POST',
             }
@@ -203,7 +203,7 @@ const ChatService = {
         messageUuids: string[] = []
     ): ApiRequestHandle<{ code: string; slug: string }> => {
         return fetchClient<{ code: string; slug: string }>(
-            `/chat/${encodeURIComponent(slug)}/messages/bulk-important`,
+            `/chats/${encodeURIComponent(slug)}/messages/bulk-important`,
             {
                 method: 'POST',
                 body: { message_uuids: messageUuids },
@@ -213,7 +213,7 @@ const ChatService = {
 
     togglePin: (slug: string, messageUuid: string): ApiRequestHandle<ChatPinMessageResponse> => {
         return fetchClient<ChatPinMessageResponse>(
-            `/chat/${encodeURIComponent(slug)}/message/${encodeURIComponent(messageUuid)}/pin`,
+            `/chats/${encodeURIComponent(slug)}/message/${encodeURIComponent(messageUuid)}/pin`,
             {
                 method: 'POST',
             }
@@ -225,26 +225,26 @@ const ChatService = {
         messageUuid: string,
         reason: string
     ): ApiRequestHandle<Record<string, unknown>> => {
-        return fetchClient(`/chat/${encodeURIComponent(slug)}/message/${encodeURIComponent(messageUuid)}/report`, {
+        return fetchClient(`/chats/${encodeURIComponent(slug)}/message/${encodeURIComponent(messageUuid)}/report`, {
             method: 'POST',
             body: { reason },
         });
     },
 
     markAsRead: (slug: string): ApiRequestHandle<{ code: string; slug: string }> => {
-        return fetchClient<{ code: string; slug: string }>(`/chat/${encodeURIComponent(slug)}/read`, {
+        return fetchClient<{ code: string; slug: string }>(`/chats/${encodeURIComponent(slug)}/read`, {
             method: 'POST',
         });
     },
 
     markAsUnread: (slug: string): ApiRequestHandle<{ code: string; slug: string }> => {
-        return fetchClient<{ code: string; slug: string }>(`/chat/${encodeURIComponent(slug)}/unread`, {
+        return fetchClient<{ code: string; slug: string }>(`/chats/${encodeURIComponent(slug)}/unread`, {
             method: 'POST',
         });
     },
 
     markAllAsRead: (): ApiRequestHandle<{ code: string }> => {
-        return fetchClient<{ code: string }>('/chat/read-all', {
+        return fetchClient<{ code: string }>('/chats/read-all', {
             method: 'POST',
         });
     },
@@ -254,7 +254,7 @@ const ChatService = {
         isPinned = true
     ): ApiRequestHandle<{ code: string; slug: string; is_pinned: boolean }> => {
         return fetchClient<{ code: string; slug: string; is_pinned: boolean }>(
-            `/chat/${encodeURIComponent(slug)}/pin-chat`,
+            `/chats/${encodeURIComponent(slug)}/pin-chat`,
             {
                 method: 'POST',
                 body: { is_pinned: isPinned },
@@ -267,7 +267,7 @@ const ChatService = {
         duration: string | null = 'forever'
     ): ApiRequestHandle<{ code: string; slug: string; duration: string | null }> => {
         return fetchClient<{ code: string; slug: string; duration: string | null }>(
-            `/chat/${encodeURIComponent(slug)}/mute`,
+            `/chats/${encodeURIComponent(slug)}/mute`,
             {
                 method: 'POST',
                 body: { duration },
@@ -276,13 +276,13 @@ const ChatService = {
     },
 
     clearChatHistory: (slug: string): ApiRequestHandle<{ code: string; slug: string }> => {
-        return fetchClient<{ code: string; slug: string }>(`/chat/${encodeURIComponent(slug)}/history`, {
+        return fetchClient<{ code: string; slug: string }>(`/chats/${encodeURIComponent(slug)}/history`, {
             method: 'DELETE',
         });
     },
 
     deleteChat: (slug: string, forBoth = false): ApiRequestHandle<ChatDeleteResponse> => {
-        return fetchClient<ChatDeleteResponse>(`/chat/${encodeURIComponent(slug)}`, {
+        return fetchClient<ChatDeleteResponse>(`/chats/${encodeURIComponent(slug)}`, {
             method: 'DELETE',
             body: { for_both: forBoth },
         });
@@ -293,7 +293,7 @@ const ChatService = {
         title: TipTapDoc | string | null,
         description: TipTapDoc | string | null
     ): ApiRequestHandle<GroupInfoUpdatedResponse> => {
-        return fetchClient<GroupInfoUpdatedResponse>(`/chat/${encodeURIComponent(slug)}/group`, {
+        return fetchClient<GroupInfoUpdatedResponse>(`/chats/${encodeURIComponent(slug)}/group`, {
             method: 'PUT',
             body: {
                 title: typeof title === 'object' && title !== null ? JSON.stringify(title) : title,
@@ -303,7 +303,7 @@ const ChatService = {
     },
 
     inviteGroupMember: (slug: string, username: string): ApiRequestHandle<GroupMemberInvitedResponse> => {
-        return fetchClient<GroupMemberInvitedResponse>(`/chat/${encodeURIComponent(slug)}/members`, {
+        return fetchClient<GroupMemberInvitedResponse>(`/chats/${encodeURIComponent(slug)}/members`, {
             method: 'POST',
             body: { username },
         });
@@ -315,7 +315,7 @@ const ChatService = {
         role: ChatRoleValue
     ): ApiRequestHandle<GroupMemberRoleUpdatedResponse> => {
         return fetchClient<GroupMemberRoleUpdatedResponse>(
-            `/chat/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/role`,
+            `/chats/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/role`,
             {
                 method: 'PUT',
                 body: { role },
@@ -327,14 +327,14 @@ const ChatService = {
         const formData = new FormData();
         formData.append('avatar', avatarFile);
 
-        return fetchClient<GroupUpdatedResponse>(`/chat/${encodeURIComponent(slug)}/group/avatar`, {
+        return fetchClient<GroupUpdatedResponse>(`/chats/${encodeURIComponent(slug)}/group/avatar`, {
             method: 'POST',
             body: formData,
         });
     },
 
     deleteGroupAvatar: (slug: string): ApiRequestHandle<GroupUpdatedResponse> => {
-        return fetchClient<GroupUpdatedResponse>(`/chat/${encodeURIComponent(slug)}/group/avatar`, {
+        return fetchClient<GroupUpdatedResponse>(`/chats/${encodeURIComponent(slug)}/group/avatar`, {
             method: 'DELETE',
         });
     },
@@ -343,21 +343,21 @@ const ChatService = {
         slug: string,
         permissions: ChatPermissionsData
     ): ApiRequestHandle<GroupUpdatedResponse> => {
-        return fetchClient<GroupUpdatedResponse>(`/chat/${encodeURIComponent(slug)}/group/permissions`, {
+        return fetchClient<GroupUpdatedResponse>(`/chats/${encodeURIComponent(slug)}/group/permissions`, {
             method: 'PUT',
             body: { permissions },
         });
     },
 
     updateGroupLock: (slug: string, isLocked: boolean): ApiRequestHandle<GroupUpdatedResponse> => {
-        return fetchClient<GroupUpdatedResponse>(`/chat/${encodeURIComponent(slug)}/group/lock`, {
+        return fetchClient<GroupUpdatedResponse>(`/chats/${encodeURIComponent(slug)}/group/lock`, {
             method: 'PUT',
             body: { is_locked: isLocked },
         });
     },
 
     updateSlowMode: (slug: string, seconds: number): ApiRequestHandle<GroupUpdatedResponse> => {
-        return fetchClient<GroupUpdatedResponse>(`/chat/${encodeURIComponent(slug)}/group/slow-mode`, {
+        return fetchClient<GroupUpdatedResponse>(`/chats/${encodeURIComponent(slug)}/group/slow-mode`, {
             method: 'PUT',
             body: { slow_mode_seconds: seconds },
         });
@@ -365,7 +365,7 @@ const ChatService = {
 
     transferOwnership: (slug: string, username: string): ApiRequestHandle<GroupUpdatedResponse> => {
         return fetchClient<GroupUpdatedResponse>(
-            `/chat/${encodeURIComponent(slug)}/group/transfer-ownership`,
+            `/chats/${encodeURIComponent(slug)}/group/transfer-ownership`,
             {
                 method: 'POST',
                 body: { username },
@@ -379,7 +379,7 @@ const ChatService = {
         customTitle: string | null
     ): ApiRequestHandle<GroupUpdatedResponse> => {
         return fetchClient<GroupUpdatedResponse>(
-            `/chat/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/title`,
+            `/chats/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/title`,
             {
                 method: 'PUT',
                 body: { custom_title: customTitle },
@@ -394,7 +394,7 @@ const ChatService = {
         permissionsOverride: ChatPermissionsOverride | null
     ): ApiRequestHandle<GroupUpdatedResponse> => {
         return fetchClient<GroupUpdatedResponse>(
-            `/chat/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/restrict`,
+            `/chats/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/restrict`,
             {
                 method: 'PUT',
                 body: {
@@ -407,7 +407,7 @@ const ChatService = {
 
     kickGroupMember: (slug: string, username: string): ApiRequestHandle<GroupMemberKickedResponse> => {
         return fetchClient<GroupMemberKickedResponse>(
-            `/chat/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}`,
+            `/chats/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}`,
             {
                 method: 'DELETE',
             }
@@ -420,7 +420,7 @@ const ChatService = {
         reason: string | null = null
     ): ApiRequestHandle<GroupUpdatedResponse> => {
         return fetchClient<GroupUpdatedResponse>(
-            `/chat/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/ban`,
+            `/chats/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/ban`,
             {
                 method: 'POST',
                 body: { reason },
@@ -433,7 +433,7 @@ const ChatService = {
         username: string
     ): ApiRequestHandle<GroupMemberUnbannedResponse> => {
         return fetchClient<GroupMemberUnbannedResponse>(
-            `/chat/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/ban`,
+            `/chats/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/ban`,
             {
                 method: 'DELETE',
             }
@@ -442,7 +442,7 @@ const ChatService = {
 
     getBannedGroupMembers: (slug: string): ApiRequestHandle<BannedMembersResponse> => {
         return fetchClient<BannedMembersResponse>(
-            `/chat/${encodeURIComponent(slug)}/members/banned`,
+            `/chats/${encodeURIComponent(slug)}/members/banned`,
             {
                 method: 'GET',
             }

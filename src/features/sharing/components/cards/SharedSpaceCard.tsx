@@ -1,6 +1,5 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { GroupIcon } from '@ui/Icons';
 import { isSafeUrl } from '@/features/chat/components/utils/chatMediaExtractor';
 import { getPlainText, parseRichText } from '@/features/chat/components/utils/messageParser';
 import type { SpaceData } from '@/types/space';
@@ -31,56 +30,59 @@ export default function SharedSpaceCard({
     const descriptionText = space.description
         ? getPlainText(parseRichText(space.description)).trim()
         : '';
+    const hasMembersCount = typeof space.members_count === 'number';
+    const showFooter = hasMembersCount || interactive;
 
     return (
         <div
-            className={`bg-bg-box border border-border overflow-hidden max-w-[380px] ${className}`}
+            className={`bg-bg-box border border-input-border overflow-hidden max-w-[390px] ${className}`}
         >
-            <div className="flex items-center justify-between gap-[8px] px-[10px] py-[5px] bg-section-bg text-section-text border-b border-border">
-                <span className="inline-flex items-center gap-[5px] text-[10px] font-bold uppercase tracking-wider">
-                    <GroupIcon size={12} />
-                    <span>{t('chat.badges.shared_space')}</span>
+            <div className="flex items-center justify-between gap-[8px] px-[10px] py-[5px] bg-theme-brand text-white border-b border-border">
+                <span className="text-[10px] font-bold uppercase tracking-[0.4px] truncate">
+                    {t('chat.badges.shared_space')}
                 </span>
-                <span className="px-[5px] py-[1px] text-[9px] font-bold bg-bg-box border border-border text-text-muted shrink-0">
+                <span className="px-[5px] py-[1px] text-[9px] font-bold bg-black/15 border border-white/35 text-white shrink-0 leading-tight">
                     {t(privacyKey)}
                 </span>
             </div>
 
             <div className="p-[10px] flex items-start gap-[10px]">
-                <div className="w-[48px] h-[48px] p-[2px] bg-bg-page border border-border shrink-0 flex items-center justify-center overflow-hidden">
-                    {interactive ? (
-                        <Link to={spaceLink} className="w-full h-full flex items-center justify-center text-text-muted">
-                            {safeAvatar ? (
-                                <img src={safeAvatar} alt="" className="w-full h-full object-cover block" />
-                            ) : (
-                                <GroupIcon size={20} />
-                            )}
-                        </Link>
-                    ) : safeAvatar ? (
-                        <img src={safeAvatar} alt="" className="w-full h-full object-cover block" />
-                    ) : (
-                        <div className="text-text-muted">
-                            <GroupIcon size={20} />
-                        </div>
-                    )}
-                </div>
+                {safeAvatar && (
+                    <div className="w-[52px] h-[52px] p-[2px] bg-bg-page border border-input-border shrink-0 overflow-hidden">
+                        {interactive ? (
+                            <Link to={spaceLink} className="block w-full h-full">
+                                <img
+                                    src={safeAvatar}
+                                    alt=""
+                                    className="w-full h-full object-cover block"
+                                />
+                            </Link>
+                        ) : (
+                            <img
+                                src={safeAvatar}
+                                alt=""
+                                className="w-full h-full object-cover block"
+                            />
+                        )}
+                    </div>
+                )}
 
                 <div className="min-w-0 flex-1 flex flex-col gap-[2px]">
                     {interactive ? (
                         <Link
                             to={spaceLink}
-                            className="text-[12px] font-bold text-theme-link hover:underline no-underline truncate block"
+                            className="text-[12px] font-bold text-theme-link hover:underline no-underline truncate block leading-[1.25]"
                         >
                             {space.name || space.username}
                         </Link>
                     ) : (
-                        <span className="text-[12px] font-bold text-theme-link truncate block">
+                        <span className="text-[12px] font-bold text-theme-link truncate block leading-[1.25]">
                             {space.name || space.username}
                         </span>
                     )}
 
                     {space.username && (
-                        <span className="text-[10px] text-text-muted truncate">
+                        <span className="text-[10px] text-text-muted font-mono truncate">
                             @{space.username}
                         </span>
                     )}
@@ -93,21 +95,23 @@ export default function SharedSpaceCard({
                 </div>
             </div>
 
-            <div className="flex items-center justify-between gap-[8px] px-[10px] py-[5px] bg-bg-page border-t border-dashed border-border text-[10px]">
-                <span className="text-text-muted">
-                    {typeof space.members_count === 'number'
-                        ? t('chat.shared_tab.members_count', { count: space.members_count })
-                        : `@${space.username}`}
-                </span>
-                {interactive && (
-                    <Link
-                        to={spaceLink}
-                        className="font-bold text-theme-link hover:underline no-underline shrink-0"
-                    >
-                        {t('spaces.visit')}
-                    </Link>
-                )}
-            </div>
+            {showFooter && (
+                <div className="flex items-center justify-between gap-[8px] px-[10px] py-[5px] bg-section-bg border-t border-border text-[10px]">
+                    {hasMembersCount && (
+                        <span className="text-text-muted font-bold">
+                            {t('chat.shared_tab.members_count', { count: space.members_count })}
+                        </span>
+                    )}
+                    {interactive && (
+                        <Link
+                            to={spaceLink}
+                            className="font-bold text-theme-link hover:underline no-underline shrink-0 ml-auto"
+                        >
+                            {t('spaces.visit')}
+                        </Link>
+                    )}
+                </div>
+            )}
         </div>
     );
 }

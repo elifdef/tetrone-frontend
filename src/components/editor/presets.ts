@@ -558,17 +558,17 @@ function sanitizeMark(
             : null;
 
     if (markType === 'link') {
-        if (rawAttrs?.href && isValidHttpUrl(rawAttrs.href)) {
+        if (typeof rawAttrs?.href === 'string' && isValidHttpUrl(rawAttrs.href)) {
             return {
                 type: 'link',
                 attrs: {
-                    href: rawAttrs.href,
+                    href: rawAttrs.href.trim(),
                     target: '_blank',
                     rel: 'noopener noreferrer nofollow',
                 },
             };
         }
-        return { type: 'link' };
+        return null;
     }
 
     if (markType === 'textStyle') {
@@ -592,7 +592,7 @@ function sanitizeMark(
     }
 
     if (markType === 'highlight') {
-        if (rawAttrs?.color && isValidHexColor(rawAttrs.color)) {
+        if (typeof rawAttrs?.color === 'string' && isValidHexColor(rawAttrs.color)) {
             return {
                 type: 'highlight',
                 attrs: { color: rawAttrs.color },
@@ -602,13 +602,14 @@ function sanitizeMark(
     }
 
     if (markType === 'hashtag') {
-        if (typeof rawAttrs?.['data-hashtag'] === 'string' && rawAttrs['data-hashtag'].trim() !== '') {
+        const tag = typeof rawAttrs?.['data-hashtag'] === 'string' ? rawAttrs['data-hashtag'].trim() : '';
+        if (tag !== '' && /^#?[\p{L}\p{N}_]{1,100}$/u.test(tag)) {
             return {
                 type: 'hashtag',
-                attrs: { 'data-hashtag': rawAttrs['data-hashtag'] },
+                attrs: { 'data-hashtag': tag },
             };
         }
-        return { type: 'hashtag' };
+        return null;
     }
 
     return { type: markType } as TipTapMark;

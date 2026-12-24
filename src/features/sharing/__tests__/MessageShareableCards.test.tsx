@@ -37,11 +37,12 @@ describe('MessageShareableCard & ShareTriggerButton', () => {
         expect(container.firstChild).toBeNull();
     });
 
-    it('renders deleted tombstone card for deleted entities', () => {
+    it('renders deleted notice card without SVG placeholders', () => {
         const shareable: SharedEntityData = { type: 'chat', is_deleted: true };
-        renderWithRouter(<MessageShareableCard shareable={shareable} />);
+        const { container } = renderWithRouter(<MessageShareableCard shareable={shareable} />);
         expect(screen.getByText('chat.shared_tab.type_chat')).toBeInTheDocument();
         expect(screen.getByText('chat.share.deleted_chat')).toBeInTheDocument();
+        expect(container.querySelector('svg')).toBeNull();
     });
 
     it('renders post card with link and embedded PostItem', () => {
@@ -49,12 +50,18 @@ describe('MessageShareableCard & ShareTriggerButton', () => {
             type: 'post',
             post: { id: 42 } as SharedEntityData['post'],
         };
-        renderWithRouter(<MessageShareableCard shareable={shareable} currentUsername="andrii" />);
+        const { container } = renderWithRouter(
+            <MessageShareableCard shareable={shareable} currentUsername="andrii" />
+        );
         expect(screen.getByTestId('mock-post-item')).toHaveTextContent('post-42');
-        expect(screen.getByRole('link', { name: 'chat.badges.open_post' })).toHaveAttribute('href', '/post/42');
+        expect(screen.getByRole('link', { name: 'chat.badges.open_post' })).toHaveAttribute(
+            'href',
+            '/post/42'
+        );
+        expect(container.querySelector('svg')).toBeNull();
     });
 
-    it('renders comment quote card with anchor link and hides links when non-interactive', () => {
+    it('renders comment quote card with anchor link, handles missing author, and hides links when non-interactive', () => {
         const shareable: SharedEntityData = {
             type: 'comment',
             comment: {
@@ -62,7 +69,11 @@ describe('MessageShareableCard & ShareTriggerButton', () => {
                 post_id: 99,
                 content: 'Hello comment',
                 created_at: '2026-12-21T10:00:00Z',
-                user: { username: 'olena', first_name: 'Olena', last_name: 'Test' } as NonNullable<SharedEntityData['user']>,
+                user: {
+                    username: 'olena',
+                    first_name: 'Olena',
+                    last_name: 'Test',
+                } as NonNullable<SharedEntityData['user']>,
             },
         };
         const { rerender } = renderWithRouter(<MessageShareableCard shareable={shareable} />);
@@ -76,11 +87,53 @@ describe('MessageShareableCard & ShareTriggerButton', () => {
                 <MessageShareableCard shareable={shareable} interactive={false} />
             </MemoryRouter>
         );
-        expect(screen.queryByRole('link', { name: 'chat.badges.go_to_comment' })).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole('link', { name: 'chat.badges.go_to_comment' })
+        ).not.toBeInTheDocument();
+
+        rerender(
+            <MemoryRouter>
+                <MessageShareableCard
+                    shareable={{
+                        type: 'comment',
+                        comment: { id: 8, post_id: 100, content: 'Anon comment', user: null },
+                    }}
+                />
+            </MemoryRouter>
+        );
+        expect(screen.getByText('chat.badges.forwarded_comment')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'chat.badges.go_to_comment' })).toHaveAttribute(
+            'href',
+            '/post/100?comment=8'
+        );
     });
 
-    it('renders user badge card and masks banned user', () => {
-        const shareable: SharedEntityData = {
+    it('renders user card with unique @username and masks banned user', () => {
+        const activeShare: SharedEntityData = {
+            type: 'user',
+            user: {
+                username: 'olena',
+                first_name: 'Olena',
+                last_name: 'K',
+            } as NonNullable<SharedEntityData['user']>,
+        };
+        const { rerender } = renderWithRouter(<MessageShareableCard shareable={activeShare} />);
+        expect(screen.getAllByText('@olena')).toHaveLength(1);
+        expect(screen.getByRole('link', { name: 'chat.badges.open_profile' })).toHaveAttribute(
+            'href',
+            '/olena'
+        );
+
+        rerender(
+            <MemoryRouter>
+                <MessageShareableCard shareable={activeShare} interactive={false} />
+            </MemoryRouter>
+        );
+        expect(
+            screen.queryByRole('link', { name: 'chat.badges.open_profile' })
+        ).not.toBeInTheDocument();
+
+        const bannedShare: SharedEntityData = {
             type: 'user',
             user: {
                 username: 'ivan',
@@ -89,12 +142,19 @@ describe('MessageShareableCard & ShareTriggerButton', () => {
                 is_banned: true,
             } as NonNullable<SharedEntityData['user']>,
         };
-        renderWithRouter(<MessageShareableCard shareable={shareable} />);
+        rerender(
+            <MemoryRouter>
+                <MessageShareableCard shareable={bannedShare} />
+            </MemoryRouter>
+        );
         expect(screen.getByText('chat.deleted_user')).toBeInTheDocument();
-        expect(screen.queryByRole('link', { name: 'chat.badges.open_profile' })).not.toBeInTheDocument();
+        expect(screen.queryByText('@ivan')).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole('link', { name: 'chat.badges.open_profile' })
+        ).not.toBeInTheDocument();
     });
 
-    it('renders space banner card with privacy pill and blocks unsafe avatar URL', () => {
+    it('renders space directory card with privacy pill and omits avatar box/SVG when missing or unsafe', () => {
         const shareable: SharedEntityData = {
             type: 'space',
             space: {
@@ -108,10 +168,11 @@ describe('MessageShareableCard & ShareTriggerButton', () => {
         const { container } = renderWithRouter(<MessageShareableCard shareable={shareable} />);
         expect(screen.getByText('chat.shared_tab.privacy_private')).toBeInTheDocument();
         expect(screen.getByText('chat.shared_tab.members_count:14')).toBeInTheDocument();
-        expect(container.querySelector('img[src^="javascript:"]')).toBeNull();
+        expect(container.querySelector('img')).toBeNull();
+        expect(container.querySelector('svg')).toBeNull();
     });
 
-    it('renders sticker pack showcase card with preview strip', () => {
+    it('renders sticker pack sheet card without duplicate first sticker or SVG fallback', () => {
         const shareable: SharedEntityData = {
             type: 'sticker_pack',
             sticker_pack: {
@@ -126,42 +187,82 @@ describe('MessageShareableCard & ShareTriggerButton', () => {
                 ],
             } as NonNullable<SharedEntityData['sticker_pack']>,
         };
-        renderWithRouter(<MessageShareableCard shareable={shareable} />);
-        expect(screen.getAllByTestId('mock-sticker-media')).toHaveLength(2);
-        expect(screen.getAllByText('cat1')).toHaveLength(2);
+        const { container, rerender } = renderWithRouter(
+            <MessageShareableCard shareable={shareable} />
+        );
+        expect(screen.getAllByTestId('mock-sticker-media')).toHaveLength(1);
+        expect(screen.getByText('cat1')).toBeInTheDocument();
         expect(screen.queryByText('bad')).not.toBeInTheDocument();
+        expect(container.querySelector('img')).toBeNull();
+        expect(container.querySelector('svg')).toBeNull();
         expect(screen.getByRole('link', { name: 'stickers.view_pack' })).toHaveAttribute(
             'href',
             '/stickers-shop?tab=catalog&filter%5Bsearch%5D=cats'
         );
+
+        rerender(
+            <MemoryRouter>
+                <MessageShareableCard
+                    shareable={{
+                        type: 'sticker_pack',
+                        sticker_pack: {
+                            short_name: 'empty_pack',
+                            title: 'Empty',
+                            stickers_count: 0,
+                            cover_url: null,
+                            stickers: [],
+                        } as NonNullable<SharedEntityData['sticker_pack']>,
+                    }}
+                />
+            </MemoryRouter>
+        );
+        expect(screen.getByText(':empty_pack:')).toBeInTheDocument();
+        expect(screen.queryByTestId('mock-sticker-media')).not.toBeInTheDocument();
+        expect(container.querySelector('svg')).toBeNull();
     });
 
-    it('renders chat ticket card for group and private variants', () => {
+    it('renders chat stub card for group and private variants without SVG when avatar is missing', () => {
         const groupShare: SharedEntityData = {
             type: 'chat',
             chat: {
                 slug: 'grp-1',
                 is_group: true,
-                title: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Core Team' }] }] },
+                title: {
+                    type: 'doc',
+                    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Core Team' }] }],
+                },
                 avatar: null,
                 participants_count: 2,
             },
         };
-        const { rerender } = renderWithRouter(<MessageShareableCard shareable={groupShare} />);
+        const { container, rerender } = renderWithRouter(
+            <MessageShareableCard shareable={groupShare} />
+        );
         expect(screen.getByText('chat.badges.chat_group_label')).toBeInTheDocument();
         expect(screen.getByText('chat.shared_tab.members_count:2')).toBeInTheDocument();
+        expect(container.querySelector('img')).toBeNull();
+        expect(container.querySelector('svg')).toBeNull();
 
         rerender(
             <MemoryRouter>
                 <MessageShareableCard
                     shareable={{
                         type: 'chat',
-                        chat: { ...groupShare.chat!, is_group: false, participants_count: 2 },
+                        chat: {
+                            ...groupShare.chat!,
+                            is_group: false,
+                            participants_count: 2,
+                            avatar: 'https://cdn.example.com/chat.jpg',
+                        },
                     }}
                 />
             </MemoryRouter>
         );
         expect(screen.getByText('chat.badges.chat_private_label')).toBeInTheDocument();
+        expect(container.querySelector('img')).toHaveAttribute(
+            'src',
+            'https://cdn.example.com/chat.jpg'
+        );
     });
 
     it('handles ShareTriggerButton click, custom label, and disabled state', () => {
@@ -170,7 +271,9 @@ describe('MessageShareableCard & ShareTriggerButton', () => {
         fireEvent.click(screen.getByRole('button', { name: 'action.share' }));
         expect(onClick).toHaveBeenCalledTimes(1);
 
-        rerender(<ShareTriggerButton onClick={onClick} disabled label="profile.menu.share_profile" />);
+        rerender(
+            <ShareTriggerButton onClick={onClick} disabled label="profile.menu.share_profile" />
+        );
         const btn = screen.getByRole('button', { name: 'profile.menu.share_profile' });
         expect(btn).toBeDisabled();
         fireEvent.click(btn);

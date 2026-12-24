@@ -115,6 +115,14 @@ export const EnterHandler = Extension.create<EnterHandlerOptions>({
     },
 });
 
+const PULLQUOTE_HEX_COLOR_REGEX = /^#([a-f0-9]{3}){1,2}$/i;
+
+const sanitizePullquoteColor = (value: unknown): string | null => {
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    return PULLQUOTE_HEX_COLOR_REGEX.test(trimmed) ? trimmed : null;
+};
+
 export const PullquoteNode = Node.create({
     name: 'pullquote',
     group: 'block',
@@ -124,12 +132,14 @@ export const PullquoteNode = Node.create({
         return {
             color: {
                 default: null,
-                parseHTML: (element: HTMLElement) => element.getAttribute('data-color'),
+                parseHTML: (element: HTMLElement) =>
+                    sanitizePullquoteColor(element.getAttribute('data-color')),
                 renderHTML: (attributes: Record<string, unknown>) => {
-                    if (!attributes.color) return {};
+                    const color = sanitizePullquoteColor(attributes.color);
+                    if (!color) return {};
                     return {
-                        'data-color': attributes.color,
-                        style: `--quote-color: ${attributes.color};`,
+                        'data-color': color,
+                        style: `--quote-color: ${color};`,
                     };
                 },
             },

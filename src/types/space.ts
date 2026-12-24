@@ -47,7 +47,7 @@ export interface SpaceData {
     member_role: SpaceRole | null;
     can_view_content: boolean;
     is_notifications_muted: boolean;
-    members_count: number;
+    members_count: number | null;
     pending_requests_count: number | null;
     preview_members: SpacePreviewMember[] | null;
     created_at: string | null;

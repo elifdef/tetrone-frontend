@@ -1,10 +1,26 @@
 import { isTipTapTextNode, type TipTapMark, type TipTapNode } from '@/types/tiptap';
 
-const decodeHtmlEntities = (text: string): string => {
-    const textArea = document.createElement('textarea');
-    textArea.innerHTML = text;
-    return textArea.value;
+const HTML_ENTITY_MAP: Readonly<Record<string, string>> = {
+    '&amp;': '&',
+    '&lt;': '<',
+    '&gt;': '>',
+    '&quot;': '"',
+    '&apos;': "'",
+    '&nbsp;': '\u00a0',
+    '&#34;': '"',
+    '&#034;': '"',
+    '&#39;': "'",
+    '&#039;': "'",
+    '&#160;': '\u00a0',
+    '&#x27;': "'",
+    '&#X27;': "'",
 };
+
+const decodeHtmlEntities = (text: string): string =>
+    text.replace(
+        /&(?:amp|lt|gt|quot|apos|nbsp|#0?34|#0?39|#160|#x27|#X27);/g,
+        (entity) => HTML_ENTITY_MAP[entity] ?? entity
+    );
 
 export const decodeTipTapContent = <T,>(content: T): T => {
     if (!content) return content;

@@ -13,12 +13,6 @@ export interface SharedCommentCardProps {
     className?: string;
 }
 
-const CommentBadgeIcon = () => (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-    </svg>
-);
-
 export default function SharedCommentCard({
     comment,
     interactive = true,
@@ -48,45 +42,32 @@ export default function SharedCommentCard({
 
     return (
         <div
-            className={`relative overflow-hidden bg-bg-page border border-border border-l-[3px] border-l-theme-link p-[9px_11px] max-w-[480px] ${className}`}
+            className={`relative overflow-hidden bg-rt-quote-bg border border-rt-quote-border border-l-[3px] border-l-rt-quote-text px-[11px] py-[9px] max-w-[480px] ${className}`}
         >
             <span
                 aria-hidden="true"
-                className="pointer-events-none select-none absolute top-[2px] right-[10px] text-[44px] leading-none font-serif text-theme-link/15"
+                className="pointer-events-none select-none absolute top-[2px] right-[10px] text-[34px] leading-none font-serif text-rt-quote-text/20"
             >
-                &ldquo;
+                &laquo;
             </span>
 
-            <div className="relative flex items-center justify-between gap-[8px] mb-[7px]">
-                <span className="inline-flex items-center gap-[5px] text-[10px] font-bold text-theme-link uppercase tracking-wider">
-                    <CommentBadgeIcon />
-                    <span>{t('chat.badges.forwarded_comment')}</span>
-                </span>
-                {interactive && commentLink && (
-                    <Link
-                        to={commentLink}
-                        className="text-[10px] text-theme-link hover:underline no-underline shrink-0"
-                    >
-                        {t('chat.badges.go_to_comment')}
-                    </Link>
-                )}
-            </div>
-
             {author && (
-                <div className="relative flex items-center gap-[7px] mb-[6px]">
-                    {canLinkAuthor && author.username ? (
-                        <Link to={`/${author.username}`} className="shrink-0">
+                <div className="relative flex items-center gap-[8px] pb-[6px] mb-[6px] pr-[20px] border-b border-dotted border-rt-quote-border">
+                    <div className="w-[26px] h-[26px] p-[1px] bg-bg-box border border-input-border shrink-0">
+                        {canLinkAuthor && author.username ? (
+                            <Link to={`/${author.username}`} className="block w-full h-full">
+                                <Avatar
+                                    user={author}
+                                    className="w-full h-full object-cover block"
+                                />
+                            </Link>
+                        ) : (
                             <Avatar
                                 user={author}
-                                className="w-[24px] h-[24px] object-cover border border-border block"
+                                className="w-full h-full object-cover block"
                             />
-                        </Link>
-                    ) : (
-                        <Avatar
-                            user={author}
-                            className="w-[24px] h-[24px] object-cover border border-border block shrink-0"
-                        />
-                    )}
+                        )}
+                    </div>
 
                     <div className="min-w-0 flex items-baseline gap-[6px] flex-wrap">
                         {canLinkAuthor && author.username ? (
@@ -125,11 +106,25 @@ export default function SharedCommentCard({
                 </div>
             )}
 
-            <div className="relative text-[11px] text-text-main leading-[1.4] pr-[18px]">
+            <div className="relative text-[11px] text-text-main leading-[1.4] pr-[16px]">
                 <RichText
                     text={parseRichText(comment.content)}
                     className="comment-text"
                 />
+            </div>
+
+            <div className="relative flex items-center justify-between gap-[8px] mt-[7px] pt-[5px] border-t border-dotted border-rt-quote-border">
+                <span className="text-[9px] font-bold uppercase tracking-[0.4px] text-rt-quote-text truncate">
+                    {t('chat.badges.forwarded_comment')}
+                </span>
+                {interactive && commentLink && (
+                    <Link
+                        to={commentLink}
+                        className="text-[10px] font-bold text-theme-link hover:underline no-underline shrink-0"
+                    >
+                        {t('chat.badges.go_to_comment')}
+                    </Link>
+                )}
             </div>
         </div>
     );
