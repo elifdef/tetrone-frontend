@@ -33,7 +33,7 @@ export const DEFAULT_AVATARS = {
     userDeleted: '/deleted.jpg',
     userBanned: '/blocked.jpg',
     space: '/default-space.jpeg',
-    conversation: '/default-conversation.jpg',
+    conversation: '/default-group.jpeg',
 } as const;
 
 export const avatar = (

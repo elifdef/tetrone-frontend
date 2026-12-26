@@ -13,7 +13,7 @@ export type SharedEntityType =
     | 'sticker_pack'
     | 'chat';
 
-export type ChatPermissionKey =
+export type ChatGroupPermissionKey =
     | 'send_messages'
     | 'send_photos'
     | 'send_videos'
@@ -30,6 +30,15 @@ export type ChatPermissionKey =
     | 'pin_messages'
     | 'edit_own_tags'
     | 'change_info';
+
+export type ChatModerationPermissionKey =
+    | 'delete_messages'
+    | 'restrict_members'
+    | 'kick_members'
+    | 'ban_members'
+    | 'manage_roles';
+
+export type ChatPermissionKey = ChatGroupPermissionKey | ChatModerationPermissionKey;
 
 export interface ChatPermissionsData {
     send_messages: boolean;
@@ -48,13 +57,69 @@ export interface ChatPermissionsData {
     pin_messages: boolean;
     edit_own_tags: boolean;
     change_info: boolean;
+    delete_messages: boolean;
+    restrict_members: boolean;
+    kick_members: boolean;
+    ban_members: boolean;
+    manage_roles: boolean;
 }
 
 export type ChatPermissionsOverride = Partial<ChatPermissionsData>;
 
+export interface ChatCustomRoleData {
+    id: number;
+    name: TipTapDoc;
+    name_plain: string;
+    color: string | null;
+    badge: TipTapDoc | null;
+    priority: number;
+    permissions: ChatPermissionsData;
+    members_count: number;
+    created_at: string | null;
+    updated_at: string | null;
+}
+
+export interface SaveChatCustomRolePayload {
+    name: TipTapDoc;
+    color: string | null;
+    badge: TipTapDoc | null;
+    priority: number;
+    permissions: Partial<ChatPermissionsData>;
+}
+
+export interface ChatCustomRolesResponse {
+    code: string;
+    slug?: string;
+    roles: ChatCustomRoleData[];
+}
+
+export interface ChatCustomRoleResponse {
+    code: string;
+    slug?: string;
+    role: ChatCustomRoleData;
+    chat?: ChatData;
+}
+
+export interface ChatCustomRoleDeleteResponse {
+    code: string;
+    slug?: string;
+    role_id?: number;
+    chat?: ChatData;
+}
+
+export interface GroupMemberCustomRoleUpdatedResponse {
+    code: string;
+    slug?: string;
+    username?: string;
+    custom_role_id?: number | null;
+    chat?: ChatData;
+}
+
 export interface ChatParticipantData {
     user: UserData | null;
     role: ChatRoleValue;
+    custom_role_id?: number | null;
+    custom_role?: ChatCustomRoleData | null;
     custom_title?: string | null;
     restricted_until?: string | null;
     permissions_override?: ChatPermissionsOverride | null;
@@ -152,6 +217,7 @@ export interface ChatMessageItem {
     is_system?: boolean;
     system_type?: string | null;
     author_custom_title?: string | null;
+    author_custom_role?: ChatCustomRoleData | null;
     status?: 'sending' | 'sent' | 'read';
     read_at?: string | null;
     created_at: string;
@@ -214,8 +280,10 @@ export interface ChatData {
     permissions?: ChatPermissionsData | null;
     my_permissions?: ChatPermissionsData | null;
     my_role?: ChatRoleValue | null;
+    my_custom_role?: ChatCustomRoleData | null;
     my_custom_title?: string | null;
     my_restricted_until?: string | null;
+    roles?: ChatCustomRoleData[];
 }
 
 export interface ChatListResponse {

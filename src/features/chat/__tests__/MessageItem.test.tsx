@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import MessageItem from '../components/MessageItem';
-import type { ChatData, ChatMessageItem } from '@/types/chat';
+import type { ChatCustomRoleData, ChatData, ChatMessageItem } from '@/types/chat';
 import type { TipTapDoc, UserData } from '@/types/user';
 
 vi.mock('react-i18next', () => ({
@@ -25,27 +25,27 @@ vi.mock('@common/RichText', () => ({
     ),
 }));
 
-vi.mock('../MessageActions', () => ({
+vi.mock('../components/MessageActions', () => ({
     default: () => <div data-testid="message-actions" />,
 }));
 
-vi.mock('../MessageStatusTicks', () => ({
+vi.mock('../components/MessageStatusTicks', () => ({
     default: () => <div data-testid="status-ticks" />,
 }));
 
-vi.mock('../message/MessageContent', () => ({
+vi.mock('../components/message/MessageContent', () => ({
     default: () => <div data-testid="message-content" />,
 }));
 
-vi.mock('../message/ForwardedMessageBundle', () => ({
+vi.mock('../components/message/ForwardedMessageBundle', () => ({
     default: () => <div data-testid="forwarded-bundle" />,
 }));
 
-vi.mock('../utils/messageParser', () => ({
+vi.mock('../components/utils/messageParser', () => ({
     parseRichText: (val: TipTapDoc | string | null) => val,
 }));
 
-vi.mock('../utils/usernameColor', () => ({
+vi.mock('../components/utils/usernameColor', () => ({
     getUsernameColorStyle: () => undefined,
 }));
 
@@ -193,5 +193,68 @@ describe('MessageItem', () => {
         );
 
         expect(screen.getByText('chat.roles.moderator')).toBeInTheDocument();
+    });
+
+    it('prefers author_custom_role badge over author_custom_title and role badge', () => {
+        const customRole: ChatCustomRoleData = {
+            id: 7,
+            name: makeDoc('Senior Moderator'),
+            name_plain: 'Senior Moderator',
+            color: '#ff5500',
+            badge: makeDoc('Boss'),
+            priority: 200,
+            permissions: {
+                send_messages: true,
+                send_photos: true,
+                send_videos: true,
+                send_documents: true,
+                send_stickers: true,
+                send_links: true,
+                send_share_users: true,
+                send_share_posts: true,
+                send_share_comments: true,
+                send_share_spaces: true,
+                send_share_sticker_packs: true,
+                send_share_chats: true,
+                add_members: false,
+                pin_messages: false,
+                edit_own_tags: false,
+                change_info: false,
+                delete_messages: false,
+                restrict_members: false,
+                kick_members: false,
+                ban_members: false,
+                manage_roles: false,
+            },
+            members_count: 1,
+            created_at: '2026-12-01T10:00:00Z',
+            updated_at: '2026-12-01T10:00:00Z',
+        };
+
+        const msg: ChatMessageItem = {
+            uuid: 'msg-3',
+            text: makeDoc('Hey'),
+            created_at: '2026-12-01T10:00:00Z',
+            author: makeUser({ username: 'olena', first_name: 'Olena', last_name: null }),
+            author_custom_title: 'Lead Dev',
+            author_custom_role: customRole,
+            isMine: false,
+        };
+
+        render(
+            <MemoryRouter>
+                <MessageItem
+                    msg={msg}
+                    myself={makeUser()}
+                    activeChat={makeChat()}
+                    isSelected={false}
+                    {...baseHandlers}
+                />
+            </MemoryRouter>
+        );
+
+        expect(screen.getByText('Boss')).toBeInTheDocument();
+        expect(screen.queryByText('Lead Dev')).not.toBeInTheDocument();
+        expect(screen.queryByText('chat.roles.moderator')).not.toBeInTheDocument();
     });
 });

@@ -7,7 +7,7 @@ import ConversationContextMenu from './ConversationContextMenu';
 import type { ChatMuteDuration } from './ConversationContextMenu';
 import { parseRichText, hasRichContent } from '../utils/messageParser';
 import { getAttachmentBadges, getSenderPrefix } from '../utils/chatBadges';
-import { GroupIcon, PinSvg, MutedSvg, MediaClipSvg, PostBadgeSvg, PencilTypingIcon, SavedMessagesIcon } from '@ui/Icons.jsx';
+import { PinSvg, MutedSvg, MediaClipSvg, PostBadgeSvg, PencilTypingIcon, SavedMessagesIcon } from '@ui/Icons.jsx';
 import type { ChatAttachmentPreview, ChatData } from '@/types/chat';
 import type { TipTapDoc } from '@/types/tiptap';
 import type { UserData } from '@/types/user';
@@ -68,18 +68,13 @@ export default function ConversationItem({
                         <SavedMessagesIcon size={20} />
                     </div>
                 ) : chat.is_group ? (
-                    chat.avatar ? (
-                        <img
-                            src={chat.avatar}
-                            alt=""
-                            loading="lazy"
-                            className="w-[38px] h-[38px] object-cover border border-border block shrink-0"
-                        />
-                    ) : (
-                        <div className="w-[38px] h-[38px] bg-bg-page border border-border flex items-center justify-center text-text-muted shrink-0">
-                            <GroupIcon />
-                        </div>
-                    )
+                    <Avatar
+                        type="conversation"
+                        entity={{ avatar: chat.avatar }}
+                        alt=""
+                        loading="lazy"
+                        className="w-[38px] h-[38px] object-cover border border-border block shrink-0"
+                    />
                 ) : (
                     <div className="relative shrink-0">
                         <Avatar

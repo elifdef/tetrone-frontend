@@ -4,7 +4,6 @@ import ChatService from '@/services/chat.service';
 import RichText from '@common/RichText';
 import Avatar from '@ui/Avatar';
 import Button from '@ui/Button';
-import { GroupIcon } from '@ui/Icons';
 import {
     getPlainText,
     parseRichText,
@@ -191,17 +190,12 @@ export default function ShareToChatPanel({
                             >
                                 <div className="flex items-center gap-[8px] min-w-0 flex-1">
                                     {chat.is_group ? (
-                                        chat.avatar ? (
-                                            <img
-                                                src={chat.avatar}
-                                                alt=""
-                                                className="w-[30px] h-[30px] object-cover border border-border shrink-0"
-                                            />
-                                        ) : (
-                                            <div className="w-[30px] h-[30px] bg-bg-page border border-border flex items-center justify-center text-text-muted shrink-0">
-                                                <GroupIcon size={16} />
-                                            </div>
-                                        )
+                                        <Avatar
+                                            type="conversation"
+                                            entity={{ avatar: chat.avatar }}
+                                            alt=""
+                                            className="w-[30px] h-[30px] object-cover border border-border shrink-0"
+                                        />
                                     ) : (
                                         <Avatar
                                             user={chat.target_user}

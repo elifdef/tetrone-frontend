@@ -70,9 +70,10 @@ export default function ChatWindowHeader({
                     <div className="w-[22px] h-[22px] bg-theme-link/15 border border-theme-link/40 flex items-center justify-center text-theme-link">
                         <SavedMessagesIcon size={14} />
                     </div>
-                ) : activeChat.is_group && activeChat.avatar ? (
-                    <img
-                        src={activeChat.avatar}
+                ) : activeChat.is_group ? (
+                    <Avatar
+                        type="conversation"
+                        entity={{ avatar: activeChat.avatar }}
                         alt=""
                         className="w-[22px] h-[22px] object-cover border border-border"
                     />

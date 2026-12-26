@@ -9,9 +9,9 @@ import MessageContent from './message/MessageContent';
 import ForwardedMessageBundle from './message/ForwardedMessageBundle';
 import { parseRichText } from './utils/messageParser';
 import { getUsernameColorStyle } from './utils/usernameColor';
-import { GroupIcon } from '@ui/Icons.jsx';
 import type { ChatData, ChatMessageItem, ChatRoleValue } from '@/types/chat';
 import type { UserData } from '@/types/user';
+import { isValidHexColor } from '@components/editor/presets';
 
 export interface MessageItemProps {
     msg: ChatMessageItem;
@@ -85,6 +85,10 @@ export default React.memo(function MessageItem({
     }, [activeChat?.is_group, activeChat?.participants, isGroupSender, sender?.username]);
 
     const authorCustomTitle = msg.author_custom_title ?? senderParticipant?.custom_title ?? null;
+    const authorCustomRole = msg.author_custom_role ?? senderParticipant?.custom_role ?? null;
+    const authorCustomRoleColor = isValidHexColor(authorCustomRole?.color)
+        ? authorCustomRole.color
+        : null;
 
     const senderRoleLabel = useMemo(() => {
         if (!activeChat?.is_group || isGroupSender) return null;
@@ -165,17 +169,12 @@ export default React.memo(function MessageItem({
             <div className="w-[34px] shrink-0">
                 {!msg.isSameAuthor && (
                     isGroupSender ? (
-                        activeChat?.avatar ? (
-                            <img
-                                src={activeChat.avatar}
-                                alt=""
-                                className="w-[34px] h-[34px] object-cover border border-border block"
-                            />
-                        ) : (
-                            <div className="w-[34px] h-[34px] bg-bg-page border border-border flex items-center justify-center text-text-muted">
-                                <GroupIcon size={18} />
-                            </div>
-                        )
+                        <Avatar
+                            type="conversation"
+                            entity={{ avatar: activeChat?.avatar ?? null }}
+                            alt=""
+                            className="w-[34px] h-[34px] object-cover border border-border block"
+                        />
                     ) : (
                         <Link to={senderLink}>
                             <Avatar
@@ -210,7 +209,29 @@ export default React.memo(function MessageItem({
                                 >
                                     <strong>{senderName}</strong>
                                 </Link>
-                                {(authorCustomTitle || senderRoleLabel) && (
+                                {authorCustomRole ? (
+                                    <span
+                                        className="text-[9px] font-normal px-[4px] py-[0.5px] bg-bg-page border border-border text-text-muted inline-flex items-center"
+                                        style={
+                                            authorCustomRoleColor
+                                                ? {
+                                                      borderColor: authorCustomRoleColor,
+                                                      color: authorCustomRoleColor,
+                                                  }
+                                                : undefined
+                                        }
+                                    >
+                                        <RichText
+                                            text={parseRichText(
+                                                authorCustomRole.badge ??
+                                                    authorCustomRole.name ??
+                                                    authorCustomRole.name_plain
+                                            )}
+                                            className="post-text [&_p]:inline [&_p]:m-0"
+                                            limit={100000}
+                                        />
+                                    </span>
+                                ) : (authorCustomTitle || senderRoleLabel) && (
                                     <span className="text-[9px] font-normal px-[4px] py-[0.5px] bg-bg-page border border-border text-text-muted">
                                         {authorCustomTitle || senderRoleLabel}
                                     </span>

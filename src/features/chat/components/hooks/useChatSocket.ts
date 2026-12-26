@@ -290,6 +290,14 @@ export function useChatSocket({
                             ? { slow_mode_seconds: incoming.slow_mode_seconds }
                             : {}),
                         ...(incoming.permissions !== undefined ? { permissions: incoming.permissions } : {}),
+                        ...(incoming.roles !== undefined ? { roles: incoming.roles } : {}),
+                        ...(incoming.my_role !== undefined ? { my_role: incoming.my_role } : {}),
+                        ...(incoming.my_custom_role !== undefined
+                            ? { my_custom_role: incoming.my_custom_role }
+                            : {}),
+                        ...(incoming.my_permissions !== undefined
+                            ? { my_permissions: incoming.my_permissions }
+                            : {}),
                         ...(incoming.updated_at !== undefined ? { updated_at: incoming.updated_at } : {}),
                     };
                 });
@@ -357,6 +365,8 @@ export function useChatSocket({
     const handleTyping = useCallback(() => {
         if (!socket || !activeChatSlug || !canWrite) return;
         const receiverUsername = activeChat?.target_user?.username;
+        console.log(receiverUsername);
+        
         socket.emit('typing_start', {
             chat_slug: activeChatSlug,
             receiver_username: receiverUsername,

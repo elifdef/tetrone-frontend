@@ -73,6 +73,7 @@ export default function useEditorExtensions({
                 heading: headingLevels.length > 0 ? { levels: headingLevels } : false,
                 blockquote: allowedNodes.has('blockquote') ? {} : false,
                 horizontalRule: allowedNodes.has('horizontalRule') ? {} : false,
+                hardBreak: allowedNodes.has('hardBreak') ? {} : false,
                 bulletList: false,
                 orderedList: false,
                 listItem: false,

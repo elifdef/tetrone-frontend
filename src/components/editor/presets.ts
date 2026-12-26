@@ -205,6 +205,32 @@ const BIO_FEATURES: readonly EditorFormatFeature[] = [
     'sticker',
 ];
 
+const CHAT_LABEL_NODES: readonly TipTapNodeType[] = [
+    'doc',
+    'paragraph',
+    'text',
+    'customSticker',
+];
+
+const CHAT_LABEL_MARKS: readonly TipTapMarkType[] = [
+    'bold',
+    'italic',
+    'underline',
+    'strike',
+    'textStyle',
+    'highlight',
+];
+
+const CHAT_LABEL_FEATURES: readonly EditorFormatFeature[] = [
+    'bold',
+    'italic',
+    'underline',
+    'strike',
+    'highlight',
+    'color',
+    'sticker',
+];
+
 const PRESET_CONFIGS: Record<EditorPresetName, EditorPresetConfig> = {
     post: {
         name: 'post',
@@ -233,6 +259,27 @@ const PRESET_CONFIGS: Record<EditorPresetName, EditorPresetConfig> = {
         allowedNodes: new Set<TipTapNodeType>(BASE_NODES),
         allowedMarks: new Set<TipTapMarkType>(DEFAULT_MARKS),
         allowedFeatures: new Set<EditorFormatFeature>(BIO_FEATURES),
+    },
+    chat_title: {
+        name: 'chat_title',
+        maxLength: 32,
+        allowedNodes: new Set<TipTapNodeType>(CHAT_LABEL_NODES),
+        allowedMarks: new Set<TipTapMarkType>(CHAT_LABEL_MARKS),
+        allowedFeatures: new Set<EditorFormatFeature>(CHAT_LABEL_FEATURES),
+    },
+    chat_role_name: {
+        name: 'chat_role_name',
+        maxLength: 48,
+        allowedNodes: new Set<TipTapNodeType>(CHAT_LABEL_NODES),
+        allowedMarks: new Set<TipTapMarkType>(CHAT_LABEL_MARKS),
+        allowedFeatures: new Set<EditorFormatFeature>(CHAT_LABEL_FEATURES),
+    },
+    chat_role_badge: {
+        name: 'chat_role_badge',
+        maxLength: 32,
+        allowedNodes: new Set<TipTapNodeType>(CHAT_LABEL_NODES),
+        allowedMarks: new Set<TipTapMarkType>(CHAT_LABEL_MARKS),
+        allowedFeatures: new Set<EditorFormatFeature>(CHAT_LABEL_FEATURES),
     },
     default: {
         name: 'default',
@@ -274,11 +321,33 @@ export function isValidHttpUrl(href: unknown): href is string {
 export function isValidStickerSrc(src: unknown): src is string {
     if (typeof src !== 'string') return false;
     const trimmed = src.trim();
-    if (trimmed === '') return false;
-    if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-        return true;
+    if (trimmed === '' || /[\x00-\x1F\x7F]/.test(trimmed)) return false;
+
+    const hasPathTraversal = (pathname: string): boolean => {
+        try {
+            return decodeURIComponent(pathname)
+                .split('/')
+                .some((segment) => segment === '.' || segment === '..');
+        } catch {
+            return true;
+        }
+    };
+
+    if (trimmed.startsWith('/')) {
+        if (trimmed.startsWith('//') || trimmed.startsWith('/\\') || trimmed.includes('\\')) {
+            return false;
+        }
+        const pathOnly = trimmed.split(/[?#]/, 1)[0] ?? '';
+        return !hasPathTraversal(pathOnly);
     }
-    return isValidHttpUrl(trimmed);
+
+    if (!isValidHttpUrl(trimmed)) return false;
+    try {
+        const parsed = new URL(trimmed);
+        return !hasPathTraversal(parsed.pathname);
+    } catch {
+        return false;
+    }
 }
 
 export type TipTapValidationErrorCode =
@@ -318,7 +387,7 @@ const ALLOWED_NODE_ATTRS: Partial<Record<TipTapNodeType, readonly string[]>> = {
     bulletList: ['id'],
     orderedList: ['id', 'start'],
     listItem: ['id'],
-    customSticker: ['id', 'shortcode', 'src', 'packName'],
+    customSticker: ['id', 'shortcode', 'src', 'poster', 'packName', 'isAnimated'],
     mention: ['id', 'label'],
     tableCell: ['colspan', 'rowspan', 'colwidth', 'align'],
     tableHeader: ['colspan', 'rowspan', 'colwidth', 'align'],

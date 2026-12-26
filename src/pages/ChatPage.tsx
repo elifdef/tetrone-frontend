@@ -85,10 +85,31 @@ export default function ChatPage() {
                     currentUser={layoutProps.currentUser}
                     onClose={() => setIsInfoOpen(false)}
                     onScrollToMessage={handleScrollToMessage}
+                    bannedMembers={layoutProps.bannedMembers}
+                    isLoadingBanned={layoutProps.isLoadingBanned}
+                    onLoadBannedMembers={layoutProps.handleLoadBannedMembers}
                     onUpdateGroupInfo={layoutProps.handleUpdateGroupInfo}
+                    onUpdateGroupAvatar={layoutProps.handleUpdateGroupAvatar}
+                    onDeleteGroupAvatar={layoutProps.handleDeleteGroupAvatar}
+                    onUpdatePermissions={layoutProps.handleUpdatePermissions}
+                    onUpdateLock={layoutProps.handleUpdateLock}
+                    onUpdateSlowMode={layoutProps.handleUpdateSlowMode}
                     onInviteMember={layoutProps.handleInviteGroupMember}
                     onUpdateMemberRole={layoutProps.handleUpdateGroupMemberRole}
+                    onTransferOwnership={layoutProps.handleTransferOwnership}
+                    onUpdateCustomTitle={layoutProps.handleUpdateCustomTitle}
+                    onRestrictMember={layoutProps.handleRestrictMember}
                     onKickMember={layoutProps.handleKickGroupMember}
+                    onBanMember={layoutProps.handleBanMember}
+                    onUnbanMember={layoutProps.handleUnbanMember}
+                    groupRoles={layoutProps.groupRoles}
+                    isLoadingRoles={layoutProps.isLoadingRoles}
+                    isSavingRole={layoutProps.isSavingRole}
+                    onLoadRoles={layoutProps.handleLoadRoles}
+                    onCreateRole={layoutProps.handleCreateRole}
+                    onUpdateRole={layoutProps.handleUpdateRole}
+                    onDeleteRole={layoutProps.handleDeleteRole}
+                    onAssignCustomRole={layoutProps.handleAssignCustomRole}
                     onDeleteChat={() => {
                         if (layoutProps.activeChat) {
                             layoutProps.handleDeleteChat(layoutProps.activeChat.slug, true);

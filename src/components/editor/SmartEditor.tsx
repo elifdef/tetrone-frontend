@@ -298,13 +298,19 @@ export default function SmartEditor({
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             onSelect={(sticker) => {
+              const src = sticker.url || sticker.src || sticker.poster_url || null;
+              const poster = sticker.poster_url || null;
+              const isAnimated = typeof src === 'string' && /\.webm($|\?)/i.test(src);
+
               editor.chain().focus().insertContent([{
                 type: 'customSticker',
                 attrs: {
                   id: sticker.id,
                   shortcode: sticker.shortcode,
-                  src: sticker.url || sticker.src || sticker.poster_url || null,
+                  src,
+                  ...(poster ? { poster } : {}),
                   packName: sticker.pack_short_name || sticker.packName || null,
+                  ...(isAnimated ? { isAnimated: true } : {}),
                 },
               }]).run();
               setShowPicker(false);

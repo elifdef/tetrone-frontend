@@ -212,51 +212,7 @@ describe('GroupInfoSection', () => {
         expect(screen.queryByText('chat.info_modal.kick')).not.toBeInTheDocument();
     });
 
-    it('shows chat share actions for groups with at least three participants and triggers share modals', () => {
-        const sharedChat: ChatData = {
-            ...baseGroupChat,
-            participants_count: 3,
-        };
-
-        render(
-            <MemoryRouter>
-                <GroupInfoSection
-                    chat={sharedChat}
-                    currentUser={ownerUser}
-                    friendsList={[]}
-                />
-            </MemoryRouter>
-        );
-
-        fireEvent.click(screen.getByText('action.share_to_chat'));
-        expect(shareMocks.openShareToChat).toHaveBeenCalledWith({
-            type: 'chat',
-            id: sharedChat.slug,
-            titlePreview: 'Тест бесіда',
-        });
-
-        fireEvent.click(screen.getByText('action.share_to_wall'));
-        expect(shareMocks.openShareToWall).toHaveBeenCalledWith(expect.objectContaining({
-            type: 'chat',
-            id: sharedChat.slug,
-        }));
-        expect(screen.getByTestId('share-modals')).toBeInTheDocument();
-    });
-
-    it('hides chat share actions when the group has fewer than three participants', () => {
-        render(
-            <MemoryRouter>
-                <GroupInfoSection
-                    chat={{ ...baseGroupChat, participants_count: 2 }}
-                    currentUser={ownerUser}
-                    friendsList={[]}
-                />
-            </MemoryRouter>
-        );
-
-        expect(screen.queryByText('action.share_to_chat')).not.toBeInTheDocument();
-        expect(screen.queryByText('action.share_to_wall')).not.toBeInTheDocument();
-    });it('shows unified share button for groups including fewer than three participants and triggers openShareModal', () => {
+    it('shows unified share button for groups including fewer than three participants and triggers openShareModal', () => {
         const sharedChat: ChatData = {
             ...baseGroupChat,
             participants_count: 2,

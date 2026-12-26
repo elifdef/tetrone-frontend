@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useContext, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useContext, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     NotificationContext,
@@ -34,18 +34,19 @@ interface SocketNotificationPayload extends NotificationToastPayload {
     created_at?: string;
 }
 
-interface MessageDeletedSocketEvent {
-    chat_slug?: string;
-    message_id?: string | number;
+interface ChatMessageDeletedSocketEvent {
+    slug?: string;
+    message_uuids?: string[];
 }
 
 interface ChatMessageSentSocketData {
     slug?: string;
+    is_group?: boolean;
     message?: ChatMessageItem;
 }
 
 interface ToastWithKey extends NotificationToastItem {
-    toastId: number;
+    toastId: string;
 }
 
 export const NotificationProvider = ({ children }: NotificationProviderProps) => {
@@ -58,11 +59,25 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
     const [activeToasts, setActiveToasts] = useState<ToastWithKey[]>([]);
     const [incomingMessage, setIncomingMessage] = useState<IncomingMessageEvent | null>(null);
 
+    const toastSeqRef = useRef(0);
     const chatCtx = useContext(ChatContext);
-    const chats = chatCtx?.chats;
+    const chatsRef = useRef(chatCtx?.chats);
+
+    useEffect(() => {
+        chatsRef.current = chatCtx?.chats;
+    }, [chatCtx?.chats]);
+
+    const nextToastId = useCallback((): string => {
+        toastSeqRef.current += 1;
+        return `${Date.now()}-${toastSeqRef.current}`;
+    }, []);
 
     useEffect(() => {
         if (!user) {
+            setNotifications([]);
+            setUnreadCount(0);
+            setActiveToasts([]);
+            setIncomingMessage(null);
             return;
         }
 
@@ -84,7 +99,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
         if (!socket || !user) return;
 
         const handleNotification = (payload: SocketNotificationPayload) => {
-            const toastId = Date.now();
+            const toastId = nextToastId();
             const type = payload.type || '';
             const isNewMessage = type === 'new_message';
             const shouldShowToast = payload.show_toast !== false;
@@ -95,27 +110,38 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
             }
 
             const { id, created_at } = payload;
+            const notifId = id ?? toastId;
             const normalizedNotif: NotificationItem = {
-                id: id || toastId,
+                id: notifId,
                 type,
                 read_at: null,
                 created_at: created_at || new Date().toISOString(),
                 data: payload,
             };
 
-            setNotifications((prev) => [normalizedNotif, ...prev]);
-            setUnreadCount((prev) => prev + 1);
+            let wasAdded = false;
+            setNotifications((prev) => {
+                if (prev.some((item) => item.id === notifId)) {
+                    return prev;
+                }
+                wasAdded = true;
+                return [normalizedNotif, ...prev];
+            });
 
-            if (shouldShowToast) {
-                setActiveToasts((prev) => [...prev, { ...normalizedNotif, toastId }].slice(-3));
+            if (wasAdded) {
+                setUnreadCount((prev) => prev + 1);
+                if (shouldShowToast) {
+                    setActiveToasts((prev) => [...prev, { ...normalizedNotif, toastId }].slice(-3));
+                }
             }
         };
 
-        const handleMessageDeleted = (event: MessageDeletedSocketEvent) => {
+        const handleMessagesDeleted = (event: ChatMessageDeletedSocketEvent) => {
+            if (!event?.slug || !Array.isArray(event.message_uuids)) return;
             setIncomingMessage({
                 type: 'message_deleted',
-                chat_slug: event.chat_slug,
-                message_id: event.message_id,
+                chat_slug: event.slug,
+                message_uuids: event.message_uuids,
             });
         };
 
@@ -127,7 +153,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
                 return;
             }
 
-            const targetChat = chats?.find((c) => c.slug === data.slug);
+            const targetChat = chatsRef.current?.find((c) => c.slug === data.slug);
             if (targetChat?.muted_until && new Date(targetChat.muted_until).getTime() > Date.now()) {
                 return;
             }
@@ -147,7 +173,10 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
                     void audioManager.play(msgSettings.sound_id);
                 }
 
-                const toastId = Date.now();
+                const toastId = nextToastId();
+                const isGroupChat = Boolean(
+                    data.is_group || targetChat?.is_group || msg.author_type === 'group'
+                );
                 const groupTitle = targetChat ? getPlainText(targetChat.title) : '';
                 const toastItem: ToastWithKey = {
                     toastId,
@@ -169,7 +198,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
                     link:
                         data.slug === 'saved'
                             ? '/chat?saved'
-                            : msg.author_type === 'group'
+                            : isGroupChat
                               ? `/chat?gc=${data.slug}`
                               : `/chat?dm=${data.slug}`,
                 };
@@ -179,52 +208,57 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
         };
 
         socket.on('notification', handleNotification);
-        socket.on('message_deleted', handleMessageDeleted);
+        socket.on('chat.message.deleted', handleMessagesDeleted);
         socket.on('chat.message.sent', handleChatMessageSent);
 
         return () => {
             socket.off('notification', handleNotification);
-            socket.off('message_deleted', handleMessageDeleted);
+            socket.off('chat.message.deleted', handleMessagesDeleted);
             socket.off('chat.message.sent', handleChatMessageSent);
         };
-    }, [socket, user, chats, t]);
+    }, [socket, user, t, nextToastId]);
 
     const markAsRead = useCallback(async (id: number | string) => {
         const res = await NotificationService.read(id);
-        if (res.ok) {
+        if (!res.ok) return;
+
+        let changed = false;
+        setNotifications((prev) =>
+            prev.map((n) => {
+                if (n.id === id && !n.read_at) {
+                    changed = true;
+                    return { ...n, read_at: new Date().toISOString() };
+                }
+                return n;
+            })
+        );
+        if (changed) {
             setUnreadCount((prev) => Math.max(0, prev - 1));
-            setNotifications((prev) =>
-                prev.map((n) => (n.id === id ? { ...n, read_at: new Date().toISOString() } : n))
-            );
         }
     }, []);
 
     const readAllNotifications = useCallback(async () => {
-        try {
-            await NotificationService.readAll();
-            setNotifications((prev) =>
-                prev.map((notif) => ({
-                    ...notif,
-                    read_at: notif.read_at || new Date().toISOString(),
-                }))
-            );
-            setUnreadCount(0);
-        } catch (error) {
-            console.error('Failed to read all notifications', error);
-        }
+        const res = await NotificationService.readAll();
+        if (!res.ok) return;
+
+        setNotifications((prev) =>
+            prev.map((notif) => ({
+                ...notif,
+                read_at: notif.read_at || new Date().toISOString(),
+            }))
+        );
+        setUnreadCount(0);
     }, []);
 
     const deleteAllNotifications = useCallback(async () => {
-        try {
-            await NotificationService.deleteAll();
-            setNotifications([]);
-            setUnreadCount(0);
-        } catch (error) {
-            console.error('Failed to delete all notifications', error);
-        }
+        const res = await NotificationService.deleteAll();
+        if (!res.ok) return;
+
+        setNotifications([]);
+        setUnreadCount(0);
     }, []);
 
-    const removeToast = useCallback((toastId: number) => {
+    const removeToast = useCallback((toastId: string) => {
         setActiveToasts((prev) => prev.filter((toast) => toast.toastId !== toastId));
     }, []);
 

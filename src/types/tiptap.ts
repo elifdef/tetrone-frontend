@@ -18,7 +18,15 @@ export type TipTapTextAlign = 'left' | 'center' | 'right' | 'justify';
 
 export type TipTapHeadingLevel = 1 | 2 | 3;
 
-export type EditorPresetName = 'post' | 'comment' | 'message' | 'bio' | 'default';
+export type EditorPresetName =
+    | 'post'
+    | 'comment'
+    | 'message'
+    | 'bio'
+    | 'chat_title'
+    | 'chat_role_name'
+    | 'chat_role_badge'
+    | 'default';
 
 export type EditorFormatFeature =
     | 'bold'
@@ -194,7 +202,9 @@ export interface CustomStickerNodeAttrs {
     id?: string | number | null;
     shortcode?: string | null;
     src?: string | null;
+    poster?: string | null;
     packName?: string | null;
+    isAnimated?: boolean | null;
 }
 
 export interface TipTapCustomStickerNode {

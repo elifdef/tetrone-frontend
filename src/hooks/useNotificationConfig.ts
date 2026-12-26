@@ -73,10 +73,13 @@ export const useNotificationConfig = () => {
         };
 
         const getMentionCommentText = (): string => {
-            if (target.post_author_id === currentUser?.id) {
+            if (!target.post_author_username) {
+                return t('notifications.in_comment_under');
+            }
+            if (currentUser?.username && target.post_author_username === currentUser.username) {
                 return t('notifications.in_comment_under_yours');
             }
-            if (target.post_author_id === safeActor.id) {
+            if (safeActor.username && target.post_author_username === safeActor.username) {
                 return t('notifications.in_comment_under_theirs');
             }
             return t('notifications.in_comment_under');

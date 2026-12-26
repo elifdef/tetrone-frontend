@@ -3,6 +3,7 @@ import RichText from '@common/RichText';
 import { isSafeUrl } from '@/features/chat/components/utils/chatMediaExtractor';
 import { getPlainText, parseRichText } from '@/features/chat/components/utils/messageParser';
 import type { ChatShareSummaryData } from '@/types/chat';
+import Avatar from '@ui/Avatar';
 
 export interface SharedChatCardProps {
     chat: ChatShareSummaryData;
@@ -16,7 +17,6 @@ export default function SharedChatCard({
 }: SharedChatCardProps) {
     const { t } = useTranslation();
 
-    const safeAvatar = isSafeUrl(chat.avatar) ? chat.avatar : null;
     const descriptionText = chat.description
         ? getPlainText(parseRichText(chat.description)).trim()
         : '';
@@ -37,13 +37,25 @@ export default function SharedChatCard({
             />
 
             <div className="flex-1 min-w-0 p-[9px_10px] flex items-center gap-[10px]">
-                {safeAvatar && (
+                {(chat.is_group) && (
                     <div className="w-[42px] h-[42px] p-[2px] bg-bg-page border border-input-border shrink-0 overflow-hidden">
-                        <img
-                            src={safeAvatar}
-                            alt=""
-                            className="w-full h-full object-cover block"
-                        />
+                        {chat.is_group ? (
+                            <Avatar
+                                type="conversation"
+                                entity={{
+                                    avatar: chat.avatar,
+                                    name: getPlainText(parseRichText(chat.title)),
+                                }}
+                                alt=""
+                                className="w-full h-full object-cover block"
+                            />
+                        ) : (
+                            <img
+                                src={safeAvatar ?? ''}
+                                alt=""
+                                className="w-full h-full object-cover block"
+                            />
+                        )}
                     </div>
                 )}
 

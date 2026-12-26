@@ -9,6 +9,8 @@ import type {
     ChatPermissionsData,
     ChatPermissionsOverride,
     ChatRoleValue,
+    ChatCustomRoleData,
+    SaveChatCustomRolePayload,
 } from '@/types/chat';
 import type { TipTapDoc, UserData } from '@/types/user';
 
@@ -39,6 +41,14 @@ export interface UseGroupActionsResult {
     handleKickGroupMember: (username: string) => void;
     handleBanMember: (username: string, reason: string | null) => void;
     handleUnbanMember: (username: string) => void;
+    groupRoles: ChatCustomRoleData[];
+    isLoadingRoles: boolean;
+    isSavingRole: boolean;
+    handleLoadRoles: () => void;
+    handleCreateRole: (payload: SaveChatCustomRolePayload, onSuccess?: () => void) => void;
+    handleUpdateRole: (roleId: number, payload: SaveChatCustomRolePayload, onSuccess?: () => void) => void;
+    handleDeleteRole: (roleId: number, onSuccess?: () => void) => void;
+    handleAssignCustomRole: (username: string, customRoleId: number | null) => void;
 }
 
 export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsParams): UseGroupActionsResult {
@@ -47,10 +57,17 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
     const [isLoadingBanned, setIsLoadingBanned] = useState<boolean>(false);
     const activeSlugRef = useRef<string | null>(activeChatSlug);
 
+    const [groupRoles, setGroupRoles] = useState<ChatCustomRoleData[]>([]);
+    const [isLoadingRoles, setIsLoadingRoles] = useState<boolean>(false);
+    const [isSavingRole, setIsSavingRole] = useState<boolean>(false);
+
     useEffect(() => {
         activeSlugRef.current = activeChatSlug;
         setBannedMembers([]);
         setIsLoadingBanned(false);
+        setGroupRoles([]);
+        setIsLoadingRoles(false);
+        setIsSavingRole(false);
     }, [activeChatSlug]);
 
     const replaceChat = useCallback(
@@ -413,6 +430,210 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
         [activeChatSlug, t]
     );
 
+    const handleLoadRoles = useCallback(() => {
+        if (!activeChatSlug) return;
+        const requestedSlug = activeChatSlug;
+        setIsLoadingRoles(true);
+        chatService
+            .listRoles(requestedSlug)
+            .onSuccess((res) => {
+                if (activeSlugRef.current !== requestedSlug) return;
+                const roles = Array.isArray(res?.roles) ? res.roles : [];
+                setGroupRoles(roles);
+                setChats((prev) =>
+                    prev.map((c) => (c.slug === requestedSlug ? { ...c, roles } : c))
+                );
+            })
+            .onError((err) => {
+                if (activeSlugRef.current !== requestedSlug) return;
+                notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
+            })
+            .onFinally(() => {
+                if (activeSlugRef.current === requestedSlug) {
+                    setIsLoadingRoles(false);
+                }
+            });
+    }, [activeChatSlug, setChats, t]);
+
+    const handleCreateRole = useCallback(
+        (payload: SaveChatCustomRolePayload, onSuccess?: () => void) => {
+            if (!activeChatSlug) return;
+            const requestedSlug = activeChatSlug;
+            setIsSavingRole(true);
+            chatService
+                .createRole(requestedSlug, payload)
+                .onSuccess((res) => {
+                    if (activeSlugRef.current !== requestedSlug) return;
+                    if (res.chat) {
+                        replaceChat(requestedSlug, res.chat);
+                        if (Array.isArray(res.chat.roles)) {
+                            setGroupRoles(res.chat.roles);
+                        }
+                    } else if (res.role) {
+                        setGroupRoles((prev) =>
+                            [...prev, res.role].sort((a, b) => b.priority - a.priority)
+                        );
+                        setChats((prev) =>
+                            prev.map((c) =>
+                                c.slug === requestedSlug
+                                    ? {
+                                          ...c,
+                                          roles: [...(c.roles || []), res.role].sort(
+                                              (a, b) => b.priority - a.priority
+                                          ),
+                                      }
+                                    : c
+                            )
+                        );
+                    }
+                    notifySuccess(t(`code.${res.code || 'GROUP_CUSTOM_ROLE_CREATED'}`));
+                    onSuccess?.();
+                })
+                .onError((err) => {
+                    if (activeSlugRef.current !== requestedSlug) return;
+                    notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
+                })
+                .onFinally(() => {
+                    if (activeSlugRef.current === requestedSlug) {
+                        setIsSavingRole(false);
+                    }
+                });
+        },
+        [activeChatSlug, replaceChat, setChats, t]
+    );
+
+    const handleUpdateRole = useCallback(
+        (roleId: number, payload: SaveChatCustomRolePayload, onSuccess?: () => void) => {
+            if (!activeChatSlug) return;
+            const requestedSlug = activeChatSlug;
+            setIsSavingRole(true);
+            chatService
+                .updateRole(requestedSlug, roleId, payload)
+                .onSuccess((res) => {
+                    if (activeSlugRef.current !== requestedSlug) return;
+                    if (res.chat) {
+                        replaceChat(requestedSlug, res.chat);
+                        if (Array.isArray(res.chat.roles)) {
+                            setGroupRoles(res.chat.roles);
+                        }
+                    } else if (res.role) {
+                        const applyUpdate = (list: ChatCustomRoleData[]) =>
+                            list
+                                .map((r) => (r.id === roleId ? res.role : r))
+                                .sort((a, b) => b.priority - a.priority);
+                        setGroupRoles(applyUpdate);
+                        setChats((prev) =>
+                            prev.map((c) =>
+                                c.slug === requestedSlug
+                                    ? { ...c, roles: applyUpdate(c.roles || []) }
+                                    : c
+                            )
+                        );
+                    }
+                    notifySuccess(t(`code.${res.code || 'GROUP_CUSTOM_ROLE_UPDATED'}`));
+                    onSuccess?.();
+                })
+                .onError((err) => {
+                    if (activeSlugRef.current !== requestedSlug) return;
+                    notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
+                })
+                .onFinally(() => {
+                    if (activeSlugRef.current === requestedSlug) {
+                        setIsSavingRole(false);
+                    }
+                });
+        },
+        [activeChatSlug, replaceChat, setChats, t]
+    );
+
+    const handleDeleteRole = useCallback(
+        (roleId: number, onSuccess?: () => void) => {
+            if (!activeChatSlug) return;
+            const requestedSlug = activeChatSlug;
+            setIsSavingRole(true);
+            chatService
+                .deleteRole(requestedSlug, roleId)
+                .onSuccess((res) => {
+                    if (activeSlugRef.current !== requestedSlug) return;
+                    if (res.chat) {
+                        replaceChat(requestedSlug, res.chat);
+                        if (Array.isArray(res.chat.roles)) {
+                            setGroupRoles(res.chat.roles);
+                        }
+                    } else {
+                        setGroupRoles((prev) => prev.filter((r) => r.id !== roleId));
+                        setChats((prev) =>
+                            prev.map((c) =>
+                                c.slug === requestedSlug
+                                    ? {
+                                          ...c,
+                                          roles: (c.roles || []).filter((r) => r.id !== roleId),
+                                          participants: (c.participants || []).map((p) =>
+                                              p.custom_role_id === roleId
+                                                  ? { ...p, custom_role_id: null, custom_role: null }
+                                                  : p
+                                          ),
+                                      }
+                                    : c
+                            )
+                        );
+                    }
+                    notifySuccess(t(`code.${res.code || 'GROUP_CUSTOM_ROLE_DELETED'}`));
+                    onSuccess?.();
+                })
+                .onError((err) => {
+                    if (activeSlugRef.current !== requestedSlug) return;
+                    notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
+                })
+                .onFinally(() => {
+                    if (activeSlugRef.current === requestedSlug) {
+                        setIsSavingRole(false);
+                    }
+                });
+        },
+        [activeChatSlug, replaceChat, setChats, t]
+    );
+
+    const handleAssignCustomRole = useCallback(
+        (username: string, customRoleId: number | null) => {
+            if (!activeChatSlug || !username) return;
+            const requestedSlug = activeChatSlug;
+            chatService
+                .assignMemberCustomRole(requestedSlug, username, customRoleId)
+                .onSuccess((res) => {
+                    if (res.chat) {
+                        replaceChat(requestedSlug, res.chat);
+                        if (Array.isArray(res.chat.roles) && activeSlugRef.current === requestedSlug) {
+                            setGroupRoles(res.chat.roles);
+                        }
+                    } else {
+                        setChats((prev) =>
+                            prev.map((c) => {
+                                if (c.slug !== requestedSlug) return c;
+                                const targetRole =
+                                    customRoleId !== null
+                                        ? (c.roles || []).find((r) => r.id === customRoleId) ?? null
+                                        : null;
+                                return {
+                                    ...c,
+                                    participants: (c.participants || []).map((p) =>
+                                        p.user?.username === username
+                                            ? { ...p, custom_role_id: customRoleId, custom_role: targetRole }
+                                            : p
+                                    ),
+                                };
+                            })
+                        );
+                    }
+                    notifySuccess(t(`code.${res.code || 'GROUP_MEMBER_CUSTOM_ROLE_UPDATED'}`));
+                })
+                .onError((err) => {
+                    notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
+                });
+        },
+        [activeChatSlug, replaceChat, setChats, t]
+    );
+
     return {
         bannedMembers,
         isLoadingBanned,
@@ -431,5 +652,13 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
         handleKickGroupMember,
         handleBanMember,
         handleUnbanMember,
+        groupRoles,
+        isLoadingRoles,
+        isSavingRole,
+        handleLoadRoles,
+        handleCreateRole,
+        handleUpdateRole,
+        handleDeleteRole,
+        handleAssignCustomRole,
     };
 }

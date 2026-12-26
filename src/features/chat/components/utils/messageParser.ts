@@ -113,7 +113,9 @@ export const getPlainText = (content?: TipTapDoc | string | null): string => {
                 if (isTipTapTextNode(node)) {
                     text += node.text;
                 } else if (isTipTapStickerNode(node)) {
-                    const shortcode = typeof node.attrs?.shortcode === 'string' ? node.attrs.shortcode : 'sticker';
+                    const rawShortcode =
+                        typeof node.attrs?.shortcode === 'string' ? node.attrs.shortcode : '';
+                    const shortcode = rawShortcode.replace(/^:+|:+$/g, '') || 'sticker';
                     text += ` :${shortcode}: `;
                 } else if (node.type === 'paragraph' || node.type === 'heading') {
                     text += ' ';
@@ -124,7 +126,7 @@ export const getPlainText = (content?: TipTapDoc | string | null): string => {
             });
         };
         extract(parsed.content);
-        return text.trim() || '';
+        return text.replace(/\s+/g, ' ').trim();
     } catch {
         return String(content);
     }

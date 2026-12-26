@@ -9,6 +9,7 @@ import userService from '@/services/user.service';
 import { useShareEntity } from '@features/sharing/hooks/useShareEntity';
 import ShareTriggerButton from '@features/sharing/components/ShareTriggerButton';
 import { SharedChatCard } from '@features/sharing/components/cards';
+import { isValidHexColor } from '@components/editor/presets';
 import { getPlainText, parseRichText } from '../../utils/messageParser';
 import type { ChatData, ChatRoleValue } from '@/types/chat';
 import type { TipTapDoc, UserData } from '@/types/user';
@@ -198,7 +199,7 @@ export default function GroupInfoSection({
                     </button>
                 )}
 
-                <div className="w-[60px] h-[60px] rounded-full bg-input-bg border border-border mb-[10px] flex items-center justify-center text-text-muted overflow-hidden">
+                <div className="w-[60px] h-[60px] bg-input-bg border border-border mb-[10px] flex items-center justify-center text-text-muted overflow-hidden">
                     {chat.avatar ? (
                         <img src={chat.avatar} alt="" className="w-full h-full object-cover" />
                     ) : (
@@ -382,6 +383,10 @@ export default function GroupInfoSection({
                         if (!p.user) return null;
                         const participantUsername = p.user.username;
                         const isRestricted = isFutureIsoDate(p.restricted_until);
+                        const customRole = p.custom_role ?? null;
+                        const customRoleColor = isValidHexColor(customRole?.color)
+                            ? customRole.color
+                            : null;
 
                         return (
                             <div
@@ -402,7 +407,29 @@ export default function GroupInfoSection({
                                             >
                                                 {p.user.first_name || participantUsername} {p.user.last_name || ''}
                                             </Link>
-                                            {p.custom_title && (
+                                            {customRole ? (
+                                                <span
+                                                    className="text-[9px] px-[4px] py-[0.5px] bg-bg-page border border-border text-text-muted inline-flex items-center"
+                                                    style={
+                                                        customRoleColor
+                                                            ? {
+                                                                  borderColor: customRoleColor,
+                                                                  color: customRoleColor,
+                                                              }
+                                                            : undefined
+                                                    }
+                                                >
+                                                    <RichText
+                                                        text={parseRichText(
+                                                            customRole.badge ??
+                                                                customRole.name ??
+                                                                customRole.name_plain
+                                                        )}
+                                                        className="post-text [&_p]:inline [&_p]:m-0"
+                                                        limit={100000}
+                                                    />
+                                                </span>
+                                            ) : p.custom_title && (
                                                 <span className="text-[9px] px-[4px] py-[0.5px] bg-bg-page border border-border text-text-muted">
                                                     {p.custom_title}
                                                 </span>

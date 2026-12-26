@@ -2,6 +2,8 @@ import fetchClient from '../api/client';
 import type { ApiRequestHandle } from '@/types/api';
 import type {
     BannedMembersResponse,
+    ChatCustomRoleResponse,
+    ChatCustomRolesResponse,
     ChatDeleteResponse,
     ChatForwardResponse,
     ChatImportantMessageResponse,
@@ -19,6 +21,9 @@ import type {
     GroupMemberRoleUpdatedResponse,
     GroupMemberUnbannedResponse,
     GroupUpdatedResponse,
+    SaveChatCustomRolePayload,
+    ChatCustomRoleDeleteResponse,
+    GroupMemberCustomRoleUpdatedResponse,
 } from '@/types/chat';
 import type { TipTapDoc } from '@/types/user';
 
@@ -445,6 +450,76 @@ const ChatService = {
             `/chats/${encodeURIComponent(slug)}/members/banned`,
             {
                 method: 'GET',
+            }
+        );
+    },
+
+    listRoles: (slug: string): ApiRequestHandle<ChatCustomRolesResponse> => {
+        return fetchClient<ChatCustomRolesResponse>(
+            `/chats/${encodeURIComponent(slug)}/roles`,
+            {
+                method: 'GET',
+            }
+        );
+    },
+
+    createRole: (
+        slug: string,
+        payload: SaveChatCustomRolePayload
+    ): ApiRequestHandle<ChatCustomRoleResponse> => {
+        return fetchClient<ChatCustomRoleResponse>(
+            `/chats/${encodeURIComponent(slug)}/roles`,
+            {
+                method: 'POST',
+                body: {
+                    ...payload,
+                    name: JSON.stringify(payload.name),
+                    badge: payload.badge ? JSON.stringify(payload.badge) : null,
+                },
+            }
+        );
+    },
+
+    updateRole: (
+        slug: string,
+        roleId: number,
+        payload: SaveChatCustomRolePayload
+    ): ApiRequestHandle<ChatCustomRoleResponse> => {
+        return fetchClient<ChatCustomRoleResponse>(
+            `/chats/${encodeURIComponent(slug)}/roles/${roleId}`,
+            {
+                method: 'PUT',
+                body: {
+                    ...payload,
+                    name: JSON.stringify(payload.name),
+                    badge: payload.badge ? JSON.stringify(payload.badge) : null,
+                },
+            }
+        );
+    },
+
+    deleteRole: (
+        slug: string,
+        roleId: number
+    ): ApiRequestHandle<ChatCustomRoleDeleteResponse> => {
+        return fetchClient<ChatCustomRoleDeleteResponse>(
+            `/chats/${encodeURIComponent(slug)}/roles/${roleId}`,
+            {
+                method: 'DELETE',
+            }
+        );
+    },
+
+    assignMemberCustomRole: (
+        slug: string,
+        username: string,
+        customRoleId: number | null
+    ): ApiRequestHandle<GroupMemberCustomRoleUpdatedResponse> => {
+        return fetchClient<GroupMemberCustomRoleUpdatedResponse>(
+            `/chats/${encodeURIComponent(slug)}/members/${encodeURIComponent(username)}/custom-role`,
+            {
+                method: 'PUT',
+                body: { custom_role_id: customRoleId },
             }
         );
     },

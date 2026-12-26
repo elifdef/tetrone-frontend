@@ -24,6 +24,8 @@ import type {
     ChatPermissionsData,
     ChatPermissionsOverride,
     ChatRoleValue,
+    ChatCustomRoleData,
+    SaveChatCustomRolePayload
 } from '@/types/chat';
 import type { TipTapDoc } from '@/types/tiptap';
 import type { UserData } from '@/types/user';
@@ -72,6 +74,18 @@ export interface ChatInfoModalProps {
     onBlockUser?: () => void;
     onOpenSpace?: (username: string) => void;
     onOpenStickerPack?: (shortName: string) => void;
+    groupRoles?: ChatCustomRoleData[];
+    isLoadingRoles?: boolean;
+    isSavingRole?: boolean;
+    onLoadRoles?: () => void;
+    onCreateRole?: (payload: SaveChatCustomRolePayload, onSuccess?: () => void) => void;
+    onUpdateRole?: (
+        roleId: number,
+        payload: SaveChatCustomRolePayload,
+        onSuccess?: () => void
+    ) => void;
+    onDeleteRole?: (roleId: number, onSuccess?: () => void) => void;
+    onAssignCustomRole?: (username: string, customRoleId: number | null) => void;
 }
 
 export default function ChatInfoModal({
@@ -102,6 +116,14 @@ export default function ChatInfoModal({
     onBlockUser,
     onOpenSpace,
     onOpenStickerPack,
+    groupRoles = [],
+    isLoadingRoles = false,
+    isSavingRole = false,
+    onLoadRoles,
+    onCreateRole,
+    onUpdateRole,
+    onDeleteRole,
+    onAssignCustomRole,
 }: ChatInfoModalProps) {
     const { t } = useTranslation();
     const authContext = useContext(AuthContext) as { user?: UserData | null } | undefined;
@@ -137,11 +159,19 @@ export default function ChatInfoModal({
                         ?.role ?? null;
             }
         }
+        const perms = chat.my_permissions;
         return (
             role === 'owner' ||
             role === 'admin' ||
             role === 'moderator' ||
-            Boolean(chat.my_permissions?.change_info)
+            Boolean(
+                perms?.change_info ||
+                    perms?.manage_roles ||
+                    perms?.restrict_members ||
+                    perms?.kick_members ||
+                    perms?.ban_members ||
+                    perms?.delete_messages
+            )
         );
     }, [chat, currentUser?.username]);
 
@@ -226,11 +256,7 @@ export default function ChatInfoModal({
                             >
                                 <span>{tab.label}</span>
                                 {tab.count !== null && (
-                                    <span
-                                        className={`text-[10px] font-normal ${
-                                            isActive ? 'text-text-muted' : 'text-text-muted'
-                                        }`}
-                                    >
+                                    <span className="text-[10px] font-normal text-text-muted">
                                         {tab.count}
                                     </span>
                                 )}
@@ -389,6 +415,14 @@ export default function ChatInfoModal({
                     onKickMember={onKickMember}
                     onBanMember={onBanMember}
                     onUnbanMember={onUnbanMember}
+                    groupRoles={groupRoles}
+                    isLoadingRoles={isLoadingRoles}
+                    isSavingRole={isSavingRole}
+                    onLoadRoles={onLoadRoles}
+                    onCreateRole={onCreateRole}
+                    onUpdateRole={onUpdateRole}
+                    onDeleteRole={onDeleteRole}
+                    onAssignCustomRole={onAssignCustomRole}
                 />
             )}
 

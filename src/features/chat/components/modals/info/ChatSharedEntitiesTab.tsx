@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import Avatar from '@ui/Avatar';
 import RichText from '@common/RichText';
-import { GroupIcon } from '@ui/Icons';
 import { useDateFormatter } from '@hooks/useDateFormatter';
 import { parseRichText } from '../../utils/messageParser';
 import {
@@ -219,8 +218,20 @@ export default function ChatSharedEntitiesTab({
                                             <CommentSvg />
                                         ) : entry.entityType === 'sticker_pack' ? (
                                             <StickerSvg />
-                                        ) : entry.entityType === 'space' || entry.entityType === 'chat' ? (
-                                            <GroupIcon size={16} />
+                                        ) : entry.entityType === 'space' ? (
+                                            <Avatar
+                                                type="space"
+                                                entity={null}
+                                                alt=""
+                                                className="w-full h-full object-cover opacity-60 block"
+                                            />
+                                        ) : entry.entityType === 'chat' ? (
+                                            <Avatar
+                                                type="conversation"
+                                                entity={null}
+                                                alt=""
+                                                className="w-full h-full object-cover opacity-60 block"
+                                            />
                                         ) : (
                                             <PostSvg />
                                         )}
@@ -408,15 +419,16 @@ export default function ChatSharedEntitiesTab({
                             return (
                                 <div className="flex items-center gap-[8px] min-w-0">
                                     <span className="w-[34px] h-[34px] p-[2px] border border-border bg-bg-page flex items-center justify-center text-text-muted shrink-0 overflow-hidden">
-                                        {safeAvatar ? (
-                                            <img
-                                                src={safeAvatar}
-                                                alt={space.name}
-                                                className="w-full h-full object-cover block"
-                                            />
-                                        ) : (
-                                            <GroupIcon size={16} />
-                                        )}
+                                        <Avatar
+                                            type="space"
+                                            entity={{
+                                                avatar: safeAvatar,
+                                                name: space.name,
+                                                username: space.username,
+                                            }}
+                                            alt={space.name}
+                                            className="w-full h-full object-cover block"
+                                        />
                                     </span>
                                     <div className="min-w-0 flex-1 flex flex-col gap-[2px]">
                                         <div className="flex items-center gap-[6px] flex-wrap">
@@ -510,15 +522,12 @@ export default function ChatSharedEntitiesTab({
                             return (
                                 <div className="flex items-center gap-[8px] min-w-0">
                                     <span className="w-[34px] h-[34px] p-[2px] border border-border bg-bg-page flex items-center justify-center text-text-muted shrink-0 overflow-hidden">
-                                        {safeChatAvatar ? (
-                                            <img
-                                                src={safeChatAvatar}
-                                                alt=""
-                                                className="w-full h-full object-cover block"
-                                            />
-                                        ) : (
-                                            <GroupIcon size={16} />
-                                        )}
+                                        <Avatar
+                                            type="conversation"
+                                            entity={{ avatar: safeChatAvatar }}
+                                            alt=""
+                                            className="w-full h-full object-cover block"
+                                        />
                                     </span>
                                     <div className="min-w-0 flex-1 flex flex-col gap-[2px]">
                                         <div className="flex items-center gap-[6px] flex-wrap">

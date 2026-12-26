@@ -6,7 +6,6 @@ import Button from '@ui/Button';
 import SmartEditor from '@components/editor/SmartEditor';
 import RichText from '@common/RichText';
 import { getPlainText, hasRichContent, parseRichText } from './utils/messageParser';
-import { GroupIcon } from '@ui/Icons.jsx';
 import ComposerReplyEditBanner from './composer/ComposerReplyEditBanner';
 import type { PendingForwardState } from './composer/ComposerReplyEditBanner';
 import ComposerAttachmentsPreview from './composer/ComposerAttachmentsPreview';
@@ -100,17 +99,12 @@ export default function ChatComposer({
                     className={`relative shrink-0 hidden sm:block ${canSendAsGroup ? 'cursor-pointer group' : ''}`}
                 >
                     {sendAsGroup && activeChat?.is_group ? (
-                        activeChat.avatar ? (
-                            <img
-                                src={activeChat.avatar}
-                                alt=""
-                                className="w-[36px] h-[36px] object-cover border-[2px] border-theme-link block"
-                            />
-                        ) : (
-                            <div className="w-[36px] h-[36px] bg-bg-page border-[2px] border-theme-link flex items-center justify-center text-theme-link">
-                                <GroupIcon size={18} />
-                            </div>
-                        )
+                        <Avatar
+                            type="conversation"
+                            entity={{ avatar: activeChat.avatar }}
+                            alt=""
+                            className="w-[36px] h-[36px] object-cover border-[2px] border-theme-link block"
+                        />
                     ) : (
                         <Avatar
                             user={myself}
@@ -189,16 +183,19 @@ export default function ChatComposer({
                     </div>
                 </div>
 
-                {targetAvatar ? (
+                {activeChat?.is_group ? (
+                    <Avatar
+                        type="conversation"
+                        entity={{ avatar: targetAvatar ?? activeChat.avatar }}
+                        alt=""
+                        className="w-[36px] h-[36px] object-cover border border-border shrink-0 hidden sm:block"
+                    />
+                ) : targetAvatar ? (
                     <img
                         src={targetAvatar}
                         alt=""
                         className="w-[36px] h-[36px] object-cover border border-border shrink-0 hidden sm:block"
                     />
-                ) : activeChat?.is_group ? (
-                    <div className="w-[36px] h-[36px] bg-bg-page border border-border hidden sm:flex items-center justify-center text-text-muted shrink-0">
-                        <GroupIcon size={18} />
-                    </div>
                 ) : (
                     <Avatar
                         user={targetUser}

@@ -2,12 +2,10 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import Avatar from '@ui/Avatar';
-import { GroupIcon } from '@ui/Icons';
 import NestedForwardChain from './NestedForwardChain';
 import MessageContent from './MessageContent';
 import { getUsernameColorStyle } from '../utils/usernameColor';
 import { getPlainText } from '../utils/messageParser';
-import { isSafeUrl } from '../utils/chatMediaExtractor';
 import type { ChatData, ChatMessageItem } from '@/types/chat';
 import type { TipTapDoc, UserData } from '@/types/user';
 
@@ -78,17 +76,15 @@ export default React.memo(function ForwardedMessageBundle({
                         <div className="w-[30px] shrink-0">
                             {!isSameOrigAuthor &&
                                 (isGroupAuthor ? (
-                                    orig?.group_avatar && isSafeUrl(orig.group_avatar) ? (
-                                        <img
-                                            src={orig.group_avatar}
-                                            alt=""
-                                            className="w-[30px] h-[30px] object-cover border border-border block"
-                                        />
-                                    ) : (
-                                        <div className="w-[30px] h-[30px] bg-bg-page border border-border flex items-center justify-center text-text-muted">
-                                            <GroupIcon size={16} />
-                                        </div>
-                                    )
+                                    <Avatar
+                                        type="conversation"
+                                        entity={{
+                                            avatar: orig?.group_avatar,
+                                            name: origName,
+                                        }}
+                                        alt=""
+                                        className="w-[30px] h-[30px] object-cover border border-border block"
+                                    />
                                 ) : origLink ? (
                                     <Link to={origLink}>
                                         <Avatar
@@ -122,13 +118,15 @@ export default React.memo(function ForwardedMessageBundle({
                                     )}
                                     {!isGroupAuthor && groupTitleText && (
                                         <span className="inline-flex items-center gap-[4px] text-[10px] text-text-muted">
-                                            {orig?.group_avatar && isSafeUrl(orig.group_avatar) && (
-                                                <img
-                                                    src={orig.group_avatar}
-                                                    alt=""
-                                                    className="w-[14px] h-[14px] object-cover border border-border"
-                                                />
-                                            )}
+                                            <Avatar
+                                                type="conversation"
+                                                entity={{
+                                                    avatar: orig?.group_avatar,
+                                                    name: groupTitleText,
+                                                }}
+                                                alt=""
+                                                className="w-[14px] h-[14px] object-cover border border-border shrink-0"
+                                            />
                                             <span>{t('chat.forward_source.from_group', { title: groupTitleText })}</span>
                                         </span>
                                     )}
