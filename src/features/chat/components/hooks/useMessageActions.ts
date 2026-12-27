@@ -157,17 +157,58 @@ export function useMessageActions({
                     richDoc || ''
                 )
                 .onSuccess((res) => {
-                    if (Array.isArray(res?.messages)) {
-                        setMessagesMap((prev) => ({
-                            ...prev,
-                            [activeChatSlug]: [...(prev[activeChatSlug] || []), ...res.messages],
-                        }));
-                    } else if (res?.message) {
-                        const singleMessage = res.message;
-                        setMessagesMap((prev) => ({
-                            ...prev,
-                            [activeChatSlug]: [...(prev[activeChatSlug] || []), singleMessage],
-                        }));
+                    const incoming = Array.isArray(res?.messages)
+                        ? res.messages
+                        : res?.message
+                          ? [res.message]
+                          : [];
+
+                    if (incoming.length > 0) {
+                        setMessagesMap((prev) => {
+                            const currentList = prev[activeChatSlug] || [];
+                            const nextList = [...currentList];
+                            const indexByUuid = new Map(
+                                nextList.map((item, idx) => [item.uuid, idx])
+                            );
+
+                            for (const item of incoming) {
+                                const existingIndex = indexByUuid.get(item.uuid);
+                                if (existingIndex !== undefined) {
+                                    nextList[existingIndex] = item;
+                                } else {
+                                    indexByUuid.set(item.uuid, nextList.length);
+                                    nextList.push(item);
+                                }
+                            }
+
+                            return {
+                                ...prev,
+                                [activeChatSlug]: nextList,
+                            };
+                        });
+
+                        const latest = incoming[incoming.length - 1];
+                        setChats((prev) =>
+                            prev.map((c) =>
+                                c.slug === activeChatSlug
+                                    ? {
+                                          ...c,
+                                          last_message:
+                                              typeof latest.text === 'string' ? null : latest.text,
+                                          last_message_files: latest.files || [],
+                                          last_message_shareable: latest.shareable || null,
+                                          last_message_is_forward: Boolean(latest.forwarded_from),
+                                          last_message_sender_username:
+                                              latest.author?.username ??
+                                              currentUser?.username ??
+                                              null,
+                                          last_message_author: latest.author ?? currentUser,
+                                          last_message_author_type: latest.author_type || 'user',
+                                          updated_at: latest.created_at,
+                                      }
+                                    : c
+                            )
+                        );
                     }
                     setPendingForward(null);
                     setText(null);

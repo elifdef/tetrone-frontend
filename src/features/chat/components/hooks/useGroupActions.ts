@@ -4,6 +4,8 @@ import chatService from '@/services/chat.service';
 import { toTipTapDoc } from '../utils/messageParser';
 import { notifySuccess, notifyError } from '@/components/common/Notify';
 import type {
+    ChatAuditLogItem,
+    ChatAuditLogsMeta,
     ChatData,
     ChatParticipantData,
     ChatPermissionsData,
@@ -14,9 +16,24 @@ import type {
 } from '@/types/chat';
 import type { TipTapDoc, UserData } from '@/types/user';
 
+const sortRolesByPriority = (roles: ChatCustomRoleData[]): ChatCustomRoleData[] =>
+    [...roles].sort((a, b) => (b.priority !== a.priority ? b.priority - a.priority : a.id - b.id));
+
+const upsertSortedRole = (
+    roles: ChatCustomRoleData[],
+    nextRole: ChatCustomRoleData
+): ChatCustomRoleData[] => {
+    const exists = roles.some((role) => role.id === nextRole.id);
+    const merged = exists
+        ? roles.map((role) => (role.id === nextRole.id ? nextRole : role))
+        : [...roles, nextRole];
+    return sortRolesByPriority(merged);
+};
+
 export interface UseGroupActionsParams {
     activeChatSlug: string | null;
     setChats: Dispatch<SetStateAction<ChatData[]>>;
+    currentUsername?: string | null;
 }
 
 export interface UseGroupActionsResult {
@@ -42,6 +59,7 @@ export interface UseGroupActionsResult {
     handleBanMember: (username: string, reason: string | null) => void;
     handleUnbanMember: (username: string) => void;
     groupRoles: ChatCustomRoleData[];
+    hasLoadedRoles: boolean;
     isLoadingRoles: boolean;
     isSavingRole: boolean;
     handleLoadRoles: () => void;
@@ -49,25 +67,45 @@ export interface UseGroupActionsResult {
     handleUpdateRole: (roleId: number, payload: SaveChatCustomRolePayload, onSuccess?: () => void) => void;
     handleDeleteRole: (roleId: number, onSuccess?: () => void) => void;
     handleAssignCustomRole: (username: string, customRoleId: number | null) => void;
+    auditLogs: ChatAuditLogItem[];
+    auditLogsMeta: ChatAuditLogsMeta | null;
+    isLoadingAuditLogs: boolean;
+    handleLoadAuditLogs: (page?: number, append?: boolean) => void;
 }
 
-export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsParams): UseGroupActionsResult {
+export function useGroupActions({
+    activeChatSlug,
+    setChats,
+    currentUsername = null,
+}: UseGroupActionsParams): UseGroupActionsResult {
     const { t } = useTranslation();
     const [bannedMembers, setBannedMembers] = useState<ChatParticipantData[]>([]);
     const [isLoadingBanned, setIsLoadingBanned] = useState<boolean>(false);
     const activeSlugRef = useRef<string | null>(activeChatSlug);
+    const rolesRequestSeqRef = useRef<number>(0);
+    const auditLogsRequestSeqRef = useRef<number>(0);
 
     const [groupRoles, setGroupRoles] = useState<ChatCustomRoleData[]>([]);
+    const [hasLoadedRoles, setHasLoadedRoles] = useState<boolean>(false);
     const [isLoadingRoles, setIsLoadingRoles] = useState<boolean>(false);
     const [isSavingRole, setIsSavingRole] = useState<boolean>(false);
+    const [auditLogs, setAuditLogs] = useState<ChatAuditLogItem[]>([]);
+    const [auditLogsMeta, setAuditLogsMeta] = useState<ChatAuditLogsMeta | null>(null);
+    const [isLoadingAuditLogs, setIsLoadingAuditLogs] = useState<boolean>(false);
 
     useEffect(() => {
         activeSlugRef.current = activeChatSlug;
+        rolesRequestSeqRef.current += 1;
+        auditLogsRequestSeqRef.current += 1;
         setBannedMembers([]);
         setIsLoadingBanned(false);
         setGroupRoles([]);
+        setHasLoadedRoles(false);
         setIsLoadingRoles(false);
         setIsSavingRole(false);
+        setAuditLogs([]);
+        setAuditLogsMeta(null);
+        setIsLoadingAuditLogs(false);
     }, [activeChatSlug]);
 
     const replaceChat = useCallback(
@@ -308,15 +346,18 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
     const handleUpdateCustomTitle = useCallback(
         (username: string, customTitle: string | null) => {
             if (!activeChatSlug || !username) return;
+            const requestedSlug = activeChatSlug;
             chatService
-                .updateMemberCustomTitle(activeChatSlug, username, customTitle)
+                .updateMemberCustomTitle(requestedSlug, username, customTitle)
                 .onSuccess((res) => {
                     setChats((prev) =>
                         prev.map((c) => {
-                            if (c.slug !== activeChatSlug) return c;
+                            if (c.slug !== requestedSlug) return c;
                             if (res.chat) return res.chat;
+                            const isSelf = currentUsername !== null && username === currentUsername;
                             return {
                                 ...c,
+                                ...(isSelf ? { my_custom_title: customTitle } : {}),
                                 participants: (c.participants || []).map((p) =>
                                     p.user?.username === username ? { ...p, custom_title: customTitle } : p
                                 ),
@@ -329,7 +370,7 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
                     notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
                 });
         },
-        [activeChatSlug, setChats, t]
+        [activeChatSlug, currentUsername, setChats, t]
     );
 
     const handleRestrictMember = useCallback(
@@ -433,13 +474,20 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
     const handleLoadRoles = useCallback(() => {
         if (!activeChatSlug) return;
         const requestedSlug = activeChatSlug;
+        const requestSeq = ++rolesRequestSeqRef.current;
         setIsLoadingRoles(true);
         chatService
             .listRoles(requestedSlug)
             .onSuccess((res) => {
-                if (activeSlugRef.current !== requestedSlug) return;
-                const roles = Array.isArray(res?.roles) ? res.roles : [];
+                if (
+                    activeSlugRef.current !== requestedSlug ||
+                    rolesRequestSeqRef.current !== requestSeq
+                ) {
+                    return;
+                }
+                const roles = sortRolesByPriority(Array.isArray(res?.roles) ? res.roles : []);
                 setGroupRoles(roles);
+                setHasLoadedRoles(true);
                 setChats((prev) =>
                     prev.map((c) => (c.slug === requestedSlug ? { ...c, roles } : c))
                 );
@@ -449,7 +497,10 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
                 notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
             })
             .onFinally(() => {
-                if (activeSlugRef.current === requestedSlug) {
+                if (
+                    activeSlugRef.current === requestedSlug &&
+                    rolesRequestSeqRef.current === requestSeq
+                ) {
                     setIsLoadingRoles(false);
                 }
             });
@@ -464,28 +515,40 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
                 .createRole(requestedSlug, payload)
                 .onSuccess((res) => {
                     if (activeSlugRef.current !== requestedSlug) return;
-                    if (res.chat) {
+                    rolesRequestSeqRef.current += 1;
+
+                    if (res.role) {
+                        const createdRole = res.role;
+                        setGroupRoles((prev) => {
+                            const base =
+                                Array.isArray(res.chat?.roles) && res.chat.roles.length > 0
+                                    ? res.chat.roles
+                                    : prev;
+                            return upsertSortedRole(base, createdRole);
+                        });
+                        setHasLoadedRoles(true);
+                        setChats((prev) =>
+                            prev.map((c) => {
+                                if (c.slug !== requestedSlug) return c;
+                                const sourceChat = res.chat ?? c;
+                                const base =
+                                    Array.isArray(res.chat?.roles) && res.chat.roles.length > 0
+                                        ? res.chat.roles
+                                        : c.roles ?? [];
+                                return {
+                                    ...sourceChat,
+                                    roles: upsertSortedRole(base, createdRole),
+                                };
+                            })
+                        );
+                    } else if (res.chat) {
                         replaceChat(requestedSlug, res.chat);
                         if (Array.isArray(res.chat.roles)) {
-                            setGroupRoles(res.chat.roles);
+                            setGroupRoles(sortRolesByPriority(res.chat.roles));
+                            setHasLoadedRoles(true);
                         }
-                    } else if (res.role) {
-                        setGroupRoles((prev) =>
-                            [...prev, res.role].sort((a, b) => b.priority - a.priority)
-                        );
-                        setChats((prev) =>
-                            prev.map((c) =>
-                                c.slug === requestedSlug
-                                    ? {
-                                          ...c,
-                                          roles: [...(c.roles || []), res.role].sort(
-                                              (a, b) => b.priority - a.priority
-                                          ),
-                                      }
-                                    : c
-                            )
-                        );
                     }
+
                     notifySuccess(t(`code.${res.code || 'GROUP_CUSTOM_ROLE_CREATED'}`));
                     onSuccess?.();
                 })
@@ -511,25 +574,48 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
                 .updateRole(requestedSlug, roleId, payload)
                 .onSuccess((res) => {
                     if (activeSlugRef.current !== requestedSlug) return;
-                    if (res.chat) {
+                    rolesRequestSeqRef.current += 1;
+
+                    if (res.role) {
+                        const updatedRole = res.role;
+                        setGroupRoles((prev) => {
+                            const base =
+                                Array.isArray(res.chat?.roles) && res.chat.roles.length > 0
+                                    ? res.chat.roles
+                                    : prev;
+                            return upsertSortedRole(base, updatedRole);
+                        });
+                        setHasLoadedRoles(true);
+                        setChats((prev) =>
+                            prev.map((c) => {
+                                if (c.slug !== requestedSlug) return c;
+                                const sourceChat = res.chat ?? c;
+                                const base =
+                                    Array.isArray(res.chat?.roles) && res.chat.roles.length > 0
+                                        ? res.chat.roles
+                                        : c.roles ?? [];
+                                return {
+                                    ...sourceChat,
+                                    roles: upsertSortedRole(base, updatedRole),
+                                    ...(sourceChat.my_custom_role?.id === roleId
+                                        ? { my_custom_role: updatedRole }
+                                        : {}),
+                                    participants: (sourceChat.participants || []).map((p) =>
+                                        p.custom_role_id === roleId || p.custom_role?.id === roleId
+                                            ? { ...p, custom_role_id: roleId, custom_role: updatedRole }
+                                            : p
+                                    ),
+                                };
+                            })
+                        );
+                    } else if (res.chat) {
                         replaceChat(requestedSlug, res.chat);
                         if (Array.isArray(res.chat.roles)) {
-                            setGroupRoles(res.chat.roles);
+                            setGroupRoles(sortRolesByPriority(res.chat.roles));
+                            setHasLoadedRoles(true);
                         }
-                    } else if (res.role) {
-                        const applyUpdate = (list: ChatCustomRoleData[]) =>
-                            list
-                                .map((r) => (r.id === roleId ? res.role : r))
-                                .sort((a, b) => b.priority - a.priority);
-                        setGroupRoles(applyUpdate);
-                        setChats((prev) =>
-                            prev.map((c) =>
-                                c.slug === requestedSlug
-                                    ? { ...c, roles: applyUpdate(c.roles || []) }
-                                    : c
-                            )
-                        );
                     }
+
                     notifySuccess(t(`code.${res.code || 'GROUP_CUSTOM_ROLE_UPDATED'}`));
                     onSuccess?.();
                 })
@@ -555,29 +641,37 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
                 .deleteRole(requestedSlug, roleId)
                 .onSuccess((res) => {
                     if (activeSlugRef.current !== requestedSlug) return;
-                    if (res.chat) {
-                        replaceChat(requestedSlug, res.chat);
-                        if (Array.isArray(res.chat.roles)) {
-                            setGroupRoles(res.chat.roles);
-                        }
-                    } else {
-                        setGroupRoles((prev) => prev.filter((r) => r.id !== roleId));
-                        setChats((prev) =>
-                            prev.map((c) =>
-                                c.slug === requestedSlug
-                                    ? {
-                                          ...c,
-                                          roles: (c.roles || []).filter((r) => r.id !== roleId),
-                                          participants: (c.participants || []).map((p) =>
-                                              p.custom_role_id === roleId
-                                                  ? { ...p, custom_role_id: null, custom_role: null }
-                                                  : p
-                                          ),
-                                      }
-                                    : c
-                            )
-                        );
-                    }
+                    rolesRequestSeqRef.current += 1;
+
+                    setGroupRoles((prev) => {
+                        const base = Array.isArray(res.chat?.roles) ? res.chat.roles : prev;
+                        return sortRolesByPriority(base.filter((r) => r.id !== roleId));
+                    });
+                    setHasLoadedRoles(true);
+                    setChats((prev) =>
+                        prev.map((c) => {
+                            if (c.slug !== requestedSlug) return c;
+                            const sourceChat = res.chat ?? c;
+                            const baseRoles = Array.isArray(res.chat?.roles)
+                                ? res.chat.roles
+                                : c.roles ?? [];
+                            return {
+                                ...sourceChat,
+                                roles: sortRolesByPriority(
+                                    baseRoles.filter((r) => r.id !== roleId)
+                                ),
+                                ...(sourceChat.my_custom_role?.id === roleId
+                                    ? { my_custom_role: null }
+                                    : {}),
+                                participants: (sourceChat.participants || []).map((p) =>
+                                    p.custom_role_id === roleId || p.custom_role?.id === roleId
+                                        ? { ...p, custom_role_id: null, custom_role: null }
+                                        : p
+                                ),
+                            };
+                        })
+                    );
+
                     notifySuccess(t(`code.${res.code || 'GROUP_CUSTOM_ROLE_DELETED'}`));
                     onSuccess?.();
                 })
@@ -591,7 +685,7 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
                     }
                 });
         },
-        [activeChatSlug, replaceChat, setChats, t]
+        [activeChatSlug, setChats, t]
     );
 
     const handleAssignCustomRole = useCallback(
@@ -602,9 +696,24 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
                 .assignMemberCustomRole(requestedSlug, username, customRoleId)
                 .onSuccess((res) => {
                     if (res.chat) {
-                        replaceChat(requestedSlug, res.chat);
-                        if (Array.isArray(res.chat.roles) && activeSlugRef.current === requestedSlug) {
-                            setGroupRoles(res.chat.roles);
+                        const incomingChat = res.chat;
+                        setChats((prev) =>
+                            prev.map((c) => {
+                                if (c.slug !== requestedSlug) return c;
+                                return {
+                                    ...incomingChat,
+                                    roles: Array.isArray(incomingChat.roles)
+                                        ? incomingChat.roles
+                                        : c.roles,
+                                };
+                            })
+                        );
+                        if (
+                            Array.isArray(incomingChat.roles) &&
+                            activeSlugRef.current === requestedSlug
+                        ) {
+                            setGroupRoles(sortRolesByPriority(incomingChat.roles));
+                            setHasLoadedRoles(true);
                         }
                     } else {
                         setChats((prev) =>
@@ -614,11 +723,18 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
                                     customRoleId !== null
                                         ? (c.roles || []).find((r) => r.id === customRoleId) ?? null
                                         : null;
+                                const isSelf =
+                                    currentUsername !== null && username === currentUsername;
                                 return {
                                     ...c,
+                                    ...(isSelf ? { my_custom_role: targetRole } : {}),
                                     participants: (c.participants || []).map((p) =>
                                         p.user?.username === username
-                                            ? { ...p, custom_role_id: customRoleId, custom_role: targetRole }
+                                            ? {
+                                                  ...p,
+                                                  custom_role_id: customRoleId,
+                                                  custom_role: targetRole,
+                                              }
                                             : p
                                     ),
                                 };
@@ -631,7 +747,52 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
                     notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
                 });
         },
-        [activeChatSlug, replaceChat, setChats, t]
+        [activeChatSlug, currentUsername, setChats, t]
+    );
+
+    const handleLoadAuditLogs = useCallback(
+        (page = 1, append = false) => {
+            if (!activeChatSlug) return;
+            const requestedSlug = activeChatSlug;
+            const requestSeq = ++auditLogsRequestSeqRef.current;
+            setIsLoadingAuditLogs(true);
+            chatService
+                .getAuditLogs(requestedSlug, page)
+                .onSuccess((res) => {
+                    if (
+                        activeSlugRef.current !== requestedSlug ||
+                        auditLogsRequestSeqRef.current !== requestSeq
+                    ) {
+                        return;
+                    }
+                    const incomingLogs = Array.isArray(res?.logs) ? res.logs : [];
+                    setAuditLogs((prev) => {
+                        if (!append) return incomingLogs;
+                        const seenIds = new Set(prev.map((item) => item.id));
+                        const uniqueNew = incomingLogs.filter((item) => !seenIds.has(item.id));
+                        return [...prev, ...uniqueNew];
+                    });
+                    setAuditLogsMeta(res?.meta ?? null);
+                })
+                .onError((err) => {
+                    if (
+                        activeSlugRef.current !== requestedSlug ||
+                        auditLogsRequestSeqRef.current !== requestSeq
+                    ) {
+                        return;
+                    }
+                    notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
+                })
+                .onFinally(() => {
+                    if (
+                        activeSlugRef.current === requestedSlug &&
+                        auditLogsRequestSeqRef.current === requestSeq
+                    ) {
+                        setIsLoadingAuditLogs(false);
+                    }
+                });
+        },
+        [activeChatSlug, t]
     );
 
     return {
@@ -653,6 +814,7 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
         handleBanMember,
         handleUnbanMember,
         groupRoles,
+        hasLoadedRoles,
         isLoadingRoles,
         isSavingRole,
         handleLoadRoles,
@@ -660,5 +822,9 @@ export function useGroupActions({ activeChatSlug, setChats }: UseGroupActionsPar
         handleUpdateRole,
         handleDeleteRole,
         handleAssignCustomRole,
+        auditLogs,
+        auditLogsMeta,
+        isLoadingAuditLogs,
+        handleLoadAuditLogs,
     };
 }

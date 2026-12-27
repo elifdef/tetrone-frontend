@@ -1,8 +1,14 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import MessageItem from '../components/MessageItem';
-import type { ChatCustomRoleData, ChatData, ChatMessageItem } from '@/types/chat';
+import MessageItem, { type MessageItemProps } from '../MessageItem';
+import { getPlainText } from '../utils/messageParser';
+import type {
+    ChatCustomRoleData,
+    ChatData,
+    ChatMessageItem,
+    ChatPermissionsData,
+} from '@/types/chat';
 import type { TipTapDoc, UserData } from '@/types/user';
 
 vi.mock('react-i18next', () => ({
@@ -11,59 +17,69 @@ vi.mock('react-i18next', () => ({
     }),
 }));
 
-vi.mock('@ui/Avatar', () => ({
-    default: () => <img data-testid="avatar" alt="" />,
-}));
-
 vi.mock('@common/RichText', () => ({
-    default: ({ text }: { text: TipTapDoc | string | null }) => (
-        <span data-testid="rich-text">
-            {typeof text === 'string'
-                ? text
-                : text?.content?.[0]?.content?.[0]?.text ?? ''}
-        </span>
+    default: ({ text }: { text?: TipTapDoc | string | null }) => (
+        <span data-testid="rich-text">{getPlainText(text)}</span>
     ),
 }));
 
-vi.mock('../components/MessageActions', () => ({
-    default: () => <div data-testid="message-actions" />,
+vi.mock('@ui/Avatar', () => ({
+    default: () => <div data-testid="avatar" />,
 }));
 
-vi.mock('../components/MessageStatusTicks', () => ({
-    default: () => <div data-testid="status-ticks" />,
+vi.mock('../message/MessageContent', () => ({
+    default: ({ msg }: { msg: ChatMessageItem }) => (
+        <div data-testid="message-content">{getPlainText(msg.text)}</div>
+    ),
 }));
 
-vi.mock('../components/message/MessageContent', () => ({
-    default: () => <div data-testid="message-content" />,
-}));
-
-vi.mock('../components/message/ForwardedMessageBundle', () => ({
+vi.mock('../message/ForwardedMessageBundle', () => ({
     default: () => <div data-testid="forwarded-bundle" />,
-}));
-
-vi.mock('../components/utils/messageParser', () => ({
-    parseRichText: (val: TipTapDoc | string | null) => val,
-}));
-
-vi.mock('../components/utils/usernameColor', () => ({
-    getUsernameColorStyle: () => undefined,
-}));
-
-vi.mock('@ui/Icons.jsx', () => ({
-    GroupIcon: () => <span data-testid="group-icon" />,
 }));
 
 const makeDoc = (text: string): TipTapDoc => ({
     type: 'doc',
-    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+    content: [
+        {
+            type: 'paragraph',
+            content: text ? [{ type: 'text', text }] : [],
+        },
+    ],
+});
+
+const makePermissions = (
+    overrides: Partial<ChatPermissionsData> = {}
+): ChatPermissionsData => ({
+    send_messages: true,
+    send_photos: true,
+    send_videos: true,
+    send_documents: true,
+    send_stickers: true,
+    send_links: true,
+    send_share_users: true,
+    send_share_posts: true,
+    send_share_comments: true,
+    send_share_spaces: true,
+    send_share_sticker_packs: true,
+    send_share_chats: true,
+    add_members: true,
+    pin_messages: false,
+    edit_own_tags: false,
+    change_info: false,
+    delete_messages: false,
+    restrict_members: false,
+    kick_members: false,
+    ban_members: false,
+    manage_roles: false,
+    ...overrides,
 });
 
 const makeUser = (overrides: Partial<UserData> = {}): UserData => ({
-    username: 'andrii',
-    first_name: 'Andrii',
-    last_name: 'Bernyk',
+    username: 'alice',
+    first_name: 'Alice',
+    last_name: 'Smith',
     avatar: null,
-    gender: 1,
+    gender: null,
     is_setup_complete: true,
     is_banned: false,
     is_deleted: false,
@@ -73,24 +89,37 @@ const makeUser = (overrides: Partial<UserData> = {}): UserData => ({
     ...overrides,
 });
 
+const makeCustomRole = (
+    overrides: Partial<ChatCustomRoleData> = {}
+): ChatCustomRoleData => ({
+    id: 10,
+    name: makeDoc('Architect'),
+    name_plain: 'Architect',
+    color: '#2563eb',
+    priority: 50,
+    permissions: makePermissions(),
+    members_count: 1,
+    created_at: null,
+    updated_at: null,
+    ...overrides,
+});
+
 const makeChat = (overrides: Partial<ChatData> = {}): ChatData => ({
-    slug: 'group-1',
+    slug: 'dev-group',
     is_saved: false,
     is_group: true,
     is_pinned: false,
     is_typing: false,
     typing_users: [],
     muted_until: null,
-    initiator_username: 'owner',
+    initiator_username: 'owner_user',
     target_user: null,
-    title: makeDoc('Dev Chat'),
+    title: makeDoc('Dev Group'),
     description: null,
     avatar: null,
     participants_count: 2,
-    owner_username: 'owner',
-    participants: [
-        { user: makeUser({ username: 'olena', first_name: 'Olena' }), role: 'moderator' },
-    ],
+    owner_username: 'owner_user',
+    participants: [],
     last_message: null,
     last_message_files: [],
     last_message_shareable: null,
@@ -101,160 +130,225 @@ const makeChat = (overrides: Partial<ChatData> = {}): ChatData => ({
     is_last_unread: false,
     unread_count: 0,
     can_send_message: true,
-    created_at: '2026-12-01T10:00:00Z',
-    updated_at: '2026-12-01T10:00:00Z',
+    created_at: null,
+    updated_at: null,
+    roles: [],
     ...overrides,
 });
 
-const baseHandlers = {
-    onToggleSelect: vi.fn(),
-    onToggleImportant: vi.fn(),
-    onForward: vi.fn(),
-    onReport: vi.fn(),
-    handleEditClick: vi.fn(),
-    handleDelete: vi.fn(),
-    setReplyingTo: vi.fn(),
-    togglePin: vi.fn(),
-};
+const makeMessage = (overrides: Partial<ChatMessageItem> = {}): ChatMessageItem => ({
+    uuid: 'msg-1',
+    text: makeDoc('Hello team'),
+    author: makeUser(),
+    author_type: 'user',
+    isMine: false,
+    can_delete: true,
+    can_edit: false,
+    can_pin: false,
+    is_system: false,
+    status: 'sent',
+    created_at: '2026-12-26T10:15:00.000Z',
+    ...overrides,
+});
+
+function renderMessageItem(overrideProps: Partial<MessageItemProps> = {}) {
+    const props: MessageItemProps = {
+        msg: makeMessage(),
+        myself: makeUser({ username: 'me', first_name: 'Me', last_name: 'User' }),
+        activeChat: makeChat(),
+        isSelected: false,
+        onToggleSelect: vi.fn(),
+        onToggleImportant: vi.fn(),
+        onForward: vi.fn(),
+        onReport: vi.fn(),
+        handleEditClick: vi.fn(),
+        handleDelete: vi.fn(),
+        setReplyingTo: vi.fn(),
+        togglePin: vi.fn(),
+        ...overrideProps,
+    };
+
+    const view = render(
+        <MemoryRouter>
+            <MessageItem {...props} />
+        </MemoryRouter>
+    );
+
+    return { ...view, props };
+}
 
 describe('MessageItem', () => {
-    it('renders system message without checkbox, avatar, actions, or ticks', () => {
-        const msg: ChatMessageItem = {
-            uuid: 'sys-1',
-            text: makeDoc('Slow mode enabled'),
-            created_at: '2026-12-01T10:00:00Z',
-            is_system: true,
-        };
-
-        render(
-            <MemoryRouter>
-                <MessageItem
-                    msg={msg}
-                    myself={makeUser()}
-                    activeChat={makeChat()}
-                    isSelected={false}
-                    {...baseHandlers}
-                />
-            </MemoryRouter>
-        );
-
-        expect(screen.getByTestId('rich-text')).toHaveTextContent('Slow mode enabled');
-        expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('avatar')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('message-actions')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('status-ticks')).not.toBeInTheDocument();
+    beforeEach(() => {
+        vi.clearAllMocks();
     });
 
-    it('prefers author_custom_title over role badge', () => {
-        const msg: ChatMessageItem = {
-            uuid: 'msg-1',
-            text: makeDoc('Hello'),
-            created_at: '2026-12-01T10:00:00Z',
-            author: makeUser({ username: 'olena', first_name: 'Olena', last_name: null }),
-            author_custom_title: 'Lead Dev',
-            isMine: false,
-        };
+    it('renders system role, custom role, and custom title simultaneously with valid hex color', () => {
+        const customRole = makeCustomRole();
+        const author = makeUser({ username: 'alice' });
+        renderMessageItem({
+            msg: makeMessage({
+                author,
+                author_role: 'moderator',
+                author_custom_role: customRole,
+                author_custom_title: 'Lead Dev',
+            }),
+            activeChat: makeChat({
+                participants: [
+                    {
+                        user: author,
+                        role: 'member',
+                        custom_role_id: customRole.id,
+                        custom_role: null,
+                        custom_title: 'Old Title',
+                    },
+                ],
+                roles: [customRole],
+            }),
+        });
 
-        render(
-            <MemoryRouter>
-                <MessageItem
-                    msg={msg}
-                    myself={makeUser()}
-                    activeChat={makeChat()}
-                    isSelected={false}
-                    {...baseHandlers}
-                />
-            </MemoryRouter>
+        expect(screen.getByTestId('msg-system-role-badge')).toHaveTextContent(
+            'chat.roles.moderator'
         );
-
-        expect(screen.getByText('Lead Dev')).toBeInTheDocument();
-        expect(screen.queryByText('chat.roles.moderator')).not.toBeInTheDocument();
+        const roleBadge = screen.getByTestId('msg-custom-role-badge');
+        expect(roleBadge).toHaveTextContent('Architect');
+        expect(roleBadge.style.borderColor).toBe('rgb(37, 99, 235)');
+        expect(roleBadge.style.color).toBe('rgb(37, 99, 235)');
+        expect(screen.getByTestId('msg-custom-title-badge')).toHaveTextContent('Lead Dev');
     });
 
-    it('falls back to moderator role badge when custom_title is absent', () => {
-        const msg: ChatMessageItem = {
-            uuid: 'msg-2',
-            text: makeDoc('Hi'),
-            created_at: '2026-12-01T10:00:00Z',
-            author: makeUser({ username: 'olena', first_name: 'Olena', last_name: null }),
-            isMine: false,
-        };
+    it('falls back to participant role and resolves custom role from chat.roles', () => {
+        const customRole = makeCustomRole({ id: 77, name: makeDoc('QA'), name_plain: 'QA', color: 'invalid' });
+        const author = makeUser({ username: 'bob' });
 
-        render(
-            <MemoryRouter>
-                <MessageItem
-                    msg={msg}
-                    myself={makeUser()}
-                    activeChat={makeChat()}
-                    isSelected={false}
-                    {...baseHandlers}
-                />
-            </MemoryRouter>
+        renderMessageItem({
+            msg: makeMessage({ author, author_role: undefined, author_custom_role: null }),
+            activeChat: makeChat({
+                participants: [
+                    {
+                        user: author,
+                        role: 'admin',
+                        custom_role_id: 77,
+                        custom_role: null,
+                        custom_title: 'Bug Hunter',
+                    },
+                ],
+                roles: [customRole],
+            }),
+        });
+
+        expect(screen.getByTestId('msg-system-role-badge')).toHaveTextContent(
+            'chat.roles.admin'
         );
-
-        expect(screen.getByText('chat.roles.moderator')).toBeInTheDocument();
+        const roleBadge = screen.getByTestId('msg-custom-role-badge');
+        expect(roleBadge).toHaveTextContent('QA');
+        expect(roleBadge.style.borderColor).toBe('');
+        expect(roleBadge.style.color).toBe('');
+        expect(screen.getByTestId('msg-custom-title-badge')).toHaveTextContent('Bug Hunter');
     });
 
-    it('prefers author_custom_role badge over author_custom_title and role badge', () => {
-        const customRole: ChatCustomRoleData = {
-            id: 7,
-            name: makeDoc('Senior Moderator'),
-            name_plain: 'Senior Moderator',
-            color: '#ff5500',
-            badge: makeDoc('Boss'),
-            priority: 200,
-            permissions: {
-                send_messages: true,
-                send_photos: true,
-                send_videos: true,
-                send_documents: true,
-                send_stickers: true,
-                send_links: true,
-                send_share_users: true,
-                send_share_posts: true,
-                send_share_comments: true,
-                send_share_spaces: true,
-                send_share_sticker_packs: true,
-                send_share_chats: true,
-                add_members: false,
-                pin_messages: false,
-                edit_own_tags: false,
-                change_info: false,
-                delete_messages: false,
-                restrict_members: false,
-                kick_members: false,
-                ban_members: false,
-                manage_roles: false,
-            },
-            members_count: 1,
-            created_at: '2026-12-01T10:00:00Z',
-            updated_at: '2026-12-01T10:00:00Z',
-        };
+    it('hides all badges on system messages', () => {
+        renderMessageItem({
+            msg: makeMessage({
+                is_system: true,
+                author_role: 'owner',
+                author_custom_role: makeCustomRole(),
+                author_custom_title: 'VIP',
+                text: makeDoc('User joined'),
+            }),
+        });
 
-        const msg: ChatMessageItem = {
-            uuid: 'msg-3',
-            text: makeDoc('Hey'),
-            created_at: '2026-12-01T10:00:00Z',
-            author: makeUser({ username: 'olena', first_name: 'Olena', last_name: null }),
-            author_custom_title: 'Lead Dev',
-            author_custom_role: customRole,
-            isMine: false,
-        };
+        expect(screen.queryByTestId('msg-system-role-badge')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('msg-custom-role-badge')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('msg-custom-title-badge')).not.toBeInTheDocument();
+        expect(screen.getByTestId('rich-text')).toHaveTextContent('User joined');
+    });
 
-        render(
-            <MemoryRouter>
-                <MessageItem
-                    msg={msg}
-                    myself={makeUser()}
-                    activeChat={makeChat()}
-                    isSelected={false}
-                    {...baseHandlers}
-                />
-            </MemoryRouter>
-        );
+    it('hides personal badges when author_type is group', () => {
+        renderMessageItem({
+            msg: makeMessage({
+                author_type: 'group',
+                author_role: 'owner',
+                author_custom_role: makeCustomRole(),
+                author_custom_title: 'VIP',
+            }),
+        });
 
-        expect(screen.getByText('Boss')).toBeInTheDocument();
-        expect(screen.queryByText('Lead Dev')).not.toBeInTheDocument();
-        expect(screen.queryByText('chat.roles.moderator')).not.toBeInTheDocument();
+        expect(screen.getByText('chat.badges.group_author')).toBeInTheDocument();
+        expect(screen.queryByTestId('msg-system-role-badge')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('msg-custom-role-badge')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('msg-custom-title-badge')).not.toBeInTheDocument();
+    });
+
+    it.each([
+        ['deleted user', makeUser({ is_deleted: true }), false, null],
+        ['globally banned user', makeUser({ is_banned: true }), false, null],
+        ['group banned participant', makeUser(), true, null],
+        ['participant with banned_at', makeUser(), false, '2026-12-20T00:00:00.000Z'],
+    ])(
+        'hides all badges for %s',
+        (_label, author, isParticipantBanned, bannedAt) => {
+            renderMessageItem({
+                msg: makeMessage({
+                    author,
+                    author_role: 'admin',
+                    author_custom_role: makeCustomRole(),
+                    author_custom_title: 'Title',
+                }),
+                activeChat: makeChat({
+                    participants: [
+                        {
+                            user: author,
+                            role: 'admin',
+                            custom_role: makeCustomRole(),
+                            custom_title: 'Title',
+                            is_banned: isParticipantBanned,
+                            banned_at: bannedAt,
+                        },
+                    ],
+                }),
+            });
+
+            expect(screen.queryByTestId('msg-system-role-badge')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('msg-custom-role-badge')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('msg-custom-title-badge')).not.toBeInTheDocument();
+        }
+    );
+
+    it('skips empty custom role and whitespace custom title', () => {
+        renderMessageItem({
+            msg: makeMessage({
+                author_role: 'member',
+                author_custom_role: makeCustomRole({ name: makeDoc(''), name_plain: '   ' }),
+                author_custom_title: '   ',
+            }),
+        });
+
+        expect(screen.queryByTestId('msg-system-role-badge')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('msg-custom-role-badge')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('msg-custom-title-badge')).not.toBeInTheDocument();
+    });
+
+    it('triggers selection, reply, forward, report, delete, and shows error tick', () => {
+        const { props } = renderMessageItem({
+            msg: makeMessage({ isMine: true, status: 'error', uuid: 'msg-err' }),
+        });
+
+        const checkbox = screen.getByRole('checkbox');
+        fireEvent.click(checkbox);
+        expect(props.onToggleSelect).toHaveBeenCalledWith(['msg-err'], false);
+
+        fireEvent.keyDown(checkbox, { key: 'Enter' });
+        expect(props.onToggleSelect).toHaveBeenCalledTimes(2);
+
+        fireEvent.click(screen.getByRole('button', { name: 'chat.viewer.reply' }));
+        expect(props.setReplyingTo).toHaveBeenCalledWith(props.msg);
+
+        fireEvent.click(screen.getByRole('button', { name: 'chat.viewer.forward' }));
+        expect(props.onForward).toHaveBeenCalledWith(['msg-err']);
+
+        fireEvent.click(screen.getByRole('button', { name: 'chat.viewer.delete' }));
+        expect(props.handleDelete).toHaveBeenCalledWith(['msg-err']);
+
+        expect(screen.getByTitle('chat.status.error')).toBeInTheDocument();
     });
 });

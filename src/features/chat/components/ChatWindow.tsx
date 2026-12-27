@@ -1,6 +1,6 @@
 import { useMemo, useCallback, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
-import ChatScrollContainer from '@common/ChatScrollContainer.jsx';
+import ChatScrollContainer from '@/features/chat/components/ChatScrollContainer.jsx';
 import MessageItem from './MessageItem';
 import ChatComposer from './ChatComposer';
 import type { ChatComposerProps } from './ChatComposer';
@@ -83,8 +83,15 @@ export default function ChatWindow(props: ChatWindowProps) {
         toggleSearch,
         messageSearchQuery,
         setMessageSearchQuery,
-        filteredMessages,
+        matchedMessageUuids,
     } = useLocalMessageSearch(messages);
+
+    const filteredMessages = useMemo(() => {
+        const trimmedQuery = messageSearchQuery.trim();
+        if (!isSearchOpen || !trimmedQuery) return messages;
+        const matchedSet = new Set(matchedMessageUuids);
+        return messages.filter((msg) => matchedSet.has(msg.uuid));
+    }, [isSearchOpen, messageSearchQuery, matchedMessageUuids, messages]);
 
     const { t, i18n } = useTranslation();
 

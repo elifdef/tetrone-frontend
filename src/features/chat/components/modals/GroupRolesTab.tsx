@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from '@ui/Button';
+import Checkbox from '@ui/Checkbox';
 import RichText from '@common/RichText';
 import SmartEditor from '@components/editor/SmartEditor';
 import {
@@ -9,10 +10,17 @@ import {
     isValidHexColor,
 } from '@components/editor/presets';
 import { hasRichContent, parseRichText } from '../utils/messageParser';
+import {
+    ALL_DENIED_CHAT_PERMISSIONS,
+    CHAT_ALL_PERMISSION_KEYS,
+    CHAT_ROLE_PERMISSION_BLOCKS,
+    buildDefaultAllowedPermissions,
+    countGrantedPermissions,
+    getPermissionTriState,
+    type PermissionBlockId,
+} from '../utils/chatHelpers';
 import type {
     ChatCustomRoleData,
-    ChatGroupPermissionKey,
-    ChatModerationPermissionKey,
     ChatPermissionKey,
     ChatPermissionsData,
     SaveChatCustomRolePayload,
@@ -36,60 +44,30 @@ export interface GroupRolesTabProps {
 }
 
 const ROLE_HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
-const DEFAULT_PICKER_COLOR = '#5b9bd5';
+const DEFAULT_PICKER_COLOR = '#45688e';
 const MIN_ROLE_PRIORITY = 1;
 const MAX_ROLE_PRIORITY = 999;
 
-const GROUP_ROLE_GENERAL_KEYS: readonly ChatGroupPermissionKey[] = [
-    'send_messages',
-    'send_photos',
-    'send_videos',
-    'send_documents',
-    'send_stickers',
-    'send_links',
-    'send_share_users',
-    'send_share_posts',
-    'send_share_comments',
-    'send_share_spaces',
-    'send_share_sticker_packs',
-    'send_share_chats',
-    'add_members',
-    'pin_messages',
-    'edit_own_tags',
-    'change_info',
+const PRESET_ROLE_COLORS: readonly string[] = [
+    '#45688e',
+    '#2563eb',
+    '#7c3aed',
+    '#db2777',
+    '#dc2626',
+    '#ea580c',
+    '#d97706',
+    '#16a34a',
+    '#0d9488',
+    '#4b5563',
 ];
 
-const GROUP_ROLE_MODERATION_KEYS: readonly ChatModerationPermissionKey[] = [
-    'delete_messages',
-    'restrict_members',
-    'kick_members',
-    'ban_members',
-    'manage_roles',
-];
+type RolesViewMode = 'list' | 'form';
 
-const ALL_DENIED_PERMISSIONS: ChatPermissionsData = {
-    send_messages: false,
-    send_photos: false,
-    send_videos: false,
-    send_documents: false,
-    send_stickers: false,
-    send_links: false,
-    send_share_users: false,
-    send_share_posts: false,
-    send_share_comments: false,
-    send_share_spaces: false,
-    send_share_sticker_packs: false,
-    send_share_chats: false,
-    add_members: false,
-    pin_messages: false,
-    edit_own_tags: false,
-    change_info: false,
-    delete_messages: false,
-    restrict_members: false,
-    kick_members: false,
-    ban_members: false,
-    manage_roles: false,
-};
+const BackArrowSvg = () => (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+        <polyline points="15 18 9 12 15 6" />
+    </svg>
+);
 
 export default function GroupRolesTab({
     roles,
@@ -105,47 +83,25 @@ export default function GroupRolesTab({
     const { t } = useTranslation();
 
     const nameMaxLen = useMemo(() => getPresetConfig('chat_role_name').maxLength, []);
-    const badgeMaxLen = useMemo(() => getPresetConfig('chat_role_badge').maxLength, []);
 
+    const [viewMode, setViewMode] = useState<RolesViewMode>('list');
     const [editingRoleId, setEditingRoleId] = useState<number | null>(null);
     const [formResetKey, setFormResetKey] = useState<number>(0);
     const [nameDoc, setNameDoc] = useState<TipTapDoc | null>(null);
-    const [badgeDoc, setBadgeDoc] = useState<TipTapDoc | null>(null);
     const [colorDraft, setColorDraft] = useState<string>('');
     const [priorityDraft, setPriorityDraft] = useState<string>('10');
-    const [permissionsDraft, setPermissionsDraft] = useState<ChatPermissionsData>({
-        ...ALL_DENIED_PERMISSIONS,
-    });
+    const [permissionsDraft, setPermissionsDraft] = useState<ChatPermissionsData>(() =>
+        buildDefaultAllowedPermissions(isOwner, myPermissions)
+    );
     const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
     const sortedRoles = useMemo(
-        () => [...roles].sort((a, b) => b.priority - a.priority),
+        () =>
+            [...roles].sort((a, b) =>
+                b.priority !== a.priority ? b.priority - a.priority : a.id - b.id
+            ),
         [roles]
     );
-
-    const resetForm = () => {
-        setEditingRoleId(null);
-        setNameDoc(null);
-        setBadgeDoc(null);
-        setColorDraft('');
-        setPriorityDraft('10');
-        setPermissionsDraft({ ...ALL_DENIED_PERMISSIONS });
-        setFormResetKey((prev) => prev + 1);
-    };
-
-    const startEdit = (role: ChatCustomRoleData) => {
-        setConfirmDeleteId(null);
-        setEditingRoleId(role.id);
-        setNameDoc(parseRichText(role.name));
-        setBadgeDoc(role.badge ? parseRichText(role.badge) : null);
-        setColorDraft(role.color ?? '');
-        setPriorityDraft(String(role.priority));
-        setPermissionsDraft({
-            ...ALL_DENIED_PERMISSIONS,
-            ...role.permissions,
-        });
-        setFormResetKey((prev) => prev + 1);
-    };
 
     const effectiveMaxPriority = isOwner
         ? MAX_ROLE_PRIORITY
@@ -169,6 +125,41 @@ export default function GroupRolesTab({
         );
     };
 
+    const openCreateForm = () => {
+        setConfirmDeleteId(null);
+        setEditingRoleId(null);
+        setNameDoc(null);
+        setColorDraft('');
+        setPriorityDraft(String(Math.min(10, Math.max(MIN_ROLE_PRIORITY, effectiveMaxPriority))));
+        setPermissionsDraft(buildDefaultAllowedPermissions(isOwner, myPermissions));
+        setFormResetKey((prev) => prev + 1);
+        setViewMode('form');
+    };
+
+    const backToList = () => {
+        setEditingRoleId(null);
+        setNameDoc(null);
+        setColorDraft('');
+        setPriorityDraft(String(Math.min(10, Math.max(MIN_ROLE_PRIORITY, effectiveMaxPriority))));
+        setPermissionsDraft(buildDefaultAllowedPermissions(isOwner, myPermissions));
+        setFormResetKey((prev) => prev + 1);
+        setViewMode('list');
+    };
+
+    const startEdit = (role: ChatCustomRoleData) => {
+        setConfirmDeleteId(null);
+        setEditingRoleId(role.id);
+        setNameDoc(parseRichText(role.name));
+        setColorDraft(role.color ?? '');
+        setPriorityDraft(String(role.priority));
+        setPermissionsDraft({
+            ...ALL_DENIED_CHAT_PERMISSIONS,
+            ...role.permissions,
+        });
+        setFormResetKey((prev) => prev + 1);
+        setViewMode('form');
+    };
+
     const handleTogglePermission = (key: ChatPermissionKey) => {
         if (!canGrantPermission(key)) return;
         setPermissionsDraft((prev) => ({
@@ -177,8 +168,36 @@ export default function GroupRolesTab({
         }));
     };
 
+    const handleToggleBlock = (keys: readonly ChatPermissionKey[]) => {
+        const grantable = keys.filter(canGrantPermission);
+        if (grantable.length === 0) return;
+        const state = getPermissionTriState(grantable, permissionsDraft);
+        const nextValue = state !== 'all';
+        setPermissionsDraft((prev) => {
+            const next = { ...prev };
+            for (const key of grantable) {
+                next[key] = nextValue;
+            }
+            return next;
+        });
+    };
+
+    const getBlockTitle = (id: PermissionBlockId): string => {
+        switch (id) {
+            case 'content':
+                return t('chat.settings.perm_group_content');
+            case 'sharing':
+                return t('chat.settings.perm_group_sharing');
+            case 'management':
+                return t('chat.settings.perm_group_management');
+            case 'moderation':
+                return t('chat.settings.roles_moderation_permissions');
+        }
+    };
+
     const trimmedColor = colorDraft.trim();
     const isColorValid = trimmedColor === '' || ROLE_HEX_COLOR_REGEX.test(trimmedColor);
+    const previewColor = ROLE_HEX_COLOR_REGEX.test(trimmedColor) ? trimmedColor : null;
 
     const parsedPriority = Number.parseInt(priorityDraft, 10);
     const isPriorityValid =
@@ -188,28 +207,24 @@ export default function GroupRolesTab({
         parsedPriority <= effectiveMaxPriority;
 
     const nameLength = getTipTapTextLength(nameDoc);
-    const badgeLength = getTipTapTextLength(badgeDoc);
     const isNameValid = hasRichContent(nameDoc) && nameLength <= nameMaxLen;
-    const isBadgeValid = !hasRichContent(badgeDoc) || badgeLength <= badgeMaxLen;
 
-    const canSubmit =
-        !isSaving && isNameValid && isBadgeValid && isColorValid && isPriorityValid && Boolean(nameDoc);
+    const canSubmit = !isSaving && isNameValid && isColorValid && isPriorityValid && Boolean(nameDoc);
 
     const handleSubmit = () => {
         if (!canSubmit || !nameDoc) return;
 
         const payload: SaveChatCustomRolePayload = {
             name: nameDoc,
-            badge: hasRichContent(badgeDoc) ? badgeDoc : null,
             color: trimmedColor === '' ? null : trimmedColor,
             priority: parsedPriority,
             permissions: permissionsDraft,
         };
 
         if (editingRoleId !== null) {
-            onUpdateRole?.(editingRoleId, payload, resetForm);
+            onUpdateRole?.(editingRoleId, payload, backToList);
         } else {
-            onCreateRole?.(payload, resetForm);
+            onCreateRole?.(payload, backToList);
         }
     };
 
@@ -217,304 +232,407 @@ export default function GroupRolesTab({
         onDeleteRole?.(roleId, () => {
             setConfirmDeleteId(null);
             if (editingRoleId === roleId) {
-                resetForm();
+                backToList();
             }
         });
     };
 
-    const renderPermissionGroup = (
-        titleKey: string,
-        keys: readonly ChatPermissionKey[]
-    ) => (
-        <div className="flex flex-col gap-[4px]">
-            <span className="text-[10px] font-bold uppercase text-text-muted">{t(titleKey)}</span>
-            <div className="grid grid-cols-2 gap-[4px] max-sm:grid-cols-1">
-                {keys.map((key) => {
-                    const allowedToToggle = canGrantPermission(key);
-                    return (
-                        <label
-                            key={key}
-                            className={`flex items-center justify-between gap-[6px] px-[6px] py-[4px] bg-bg-box border border-border text-[10px] ${
-                                allowedToToggle ? 'cursor-pointer hover:bg-bg-hover' : 'opacity-50 cursor-not-allowed'
-                            }`}
-                        >
-                            <span>{t(`chat.permissions.${key}`)}</span>
-                            <input
-                                type="checkbox"
-                                checked={permissionsDraft[key]}
-                                disabled={!allowedToToggle || isSaving}
-                                onChange={() => handleTogglePermission(key)}
-                            />
-                        </label>
-                    );
-                })}
-            </div>
-        </div>
-    );
-
-    return (
-        <div className="flex flex-col gap-[12px]">
-            <div className="flex flex-col gap-[8px] bg-bg-page border border-border p-[12px]">
-                <div className="flex items-center justify-between gap-[8px] flex-wrap">
-                    <span className="font-bold text-[11px] text-theme-link">
-                        {editingRoleId !== null
-                            ? t('chat.settings.roles_edit_title')
-                            : t('chat.settings.roles_create_title')}
-                    </span>
-                    {editingRoleId !== null && (
+    if (viewMode === 'form') {
+        return (
+            <div className="flex flex-col gap-[12px]">
+                <div className="flex items-center justify-between gap-[8px] pb-[8px] border-b border-border">
+                    <div className="flex items-center gap-[8px] min-w-0">
                         <Button
                             type="button"
                             variant="secondary"
                             disabled={isSaving}
-                            onClick={resetForm}
-                            className="px-[6px] py-[2px] text-[10px]"
+                            onClick={backToList}
+                            className="inline-flex items-center gap-[4px] px-[8px] py-[4px]"
                         >
-                            {t('chat.actions.cancel')}
+                            <BackArrowSvg />
+                            <span>{t('chat.settings.roles_back_to_list')}</span>
                         </Button>
-                    )}
+                        <span className="font-bold text-[12px] text-theme-link truncate">
+                            {editingRoleId !== null
+                                ? t('chat.settings.roles_edit_title')
+                                : t('chat.settings.roles_create_title')}
+                        </span>
+                    </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-[8px] max-sm:grid-cols-1">
+                {editingRoleId === null && (
+                    <div className="px-[10px] py-[7px] bg-bg-page border border-border text-[10px] text-text-muted">
+                        {t('chat.settings.roles_default_all_hint')}
+                    </div>
+                )}
+
+                <div className="border border-border bg-bg-page p-[12px] flex flex-col gap-[12px]">
+                    <div className="flex items-center justify-between gap-[10px] px-[10px] py-[8px] bg-bg-box border border-border">
+                        <span className="text-[10px] font-bold uppercase text-text-muted">
+                            {t('chat.settings.roles_preview_label')}
+                        </span>
+                        <span
+                            className="text-[10px] px-[6px] py-[2px] bg-bg-page border border-border font-bold inline-flex items-center"
+                            style={
+                                previewColor
+                                    ? { borderColor: previewColor, color: previewColor }
+                                    : undefined
+                            }
+                        >
+                            {hasRichContent(nameDoc) ? (
+                                <RichText
+                                    text={nameDoc}
+                                    className="post-text [&_p]:inline [&_p]:m-0"
+                                    limit={100000}
+                                />
+                            ) : (
+                                t('chat.settings.roles_preview_sample_name')
+                            )}
+                        </span>
+                    </div>
+
                     <div className="flex flex-col gap-[4px]">
-                        <div className="flex items-center justify-between text-[10px] text-text-muted">
-                            <span className="font-bold uppercase">{t('chat.settings.roles_name')}</span>
-                            <span>
+                        <div className="flex items-center justify-between text-[10px]">
+                            <span className="font-bold uppercase text-theme-link">
+                                {t('chat.settings.roles_name')} <span className="text-theme-error">*</span>
+                            </span>
+                            <span
+                                className={
+                                    nameLength > nameMaxLen
+                                        ? 'text-theme-error font-bold'
+                                        : 'text-text-muted'
+                                }
+                            >
                                 {nameLength}/{nameMaxLen}
                             </span>
                         </div>
-                        <div className="border border-input-border bg-input-bg focus-within:border-theme-link">
+                        <div
+                            className={`border bg-input-bg focus-within:border-theme-link ${
+                                nameLength > nameMaxLen ? 'border-theme-error' : 'border-input-border'
+                            }`}
+                        >
                             <SmartEditor
                                 key={`role_name_${editingRoleId ?? 'new'}_${formResetKey}`}
                                 preset="chat_role_name"
                                 value={nameDoc}
                                 onChange={setNameDoc}
-                                className="min-h-[32px] p-[5px] text-[11px] outline-none"
+                                className="min-h-[34px] px-[8px] py-[6px] text-[11px] outline-none"
                             />
                         </div>
                     </div>
 
-                    <div className="flex flex-col gap-[4px]">
-                        <div className="flex items-center justify-between text-[10px] text-text-muted">
-                            <span className="font-bold uppercase">{t('chat.settings.roles_badge')}</span>
-                            <span>
-                                {badgeLength}/{badgeMaxLen}
-                            </span>
-                        </div>
-                        <div className="border border-input-border bg-input-bg focus-within:border-theme-link">
-                            <SmartEditor
-                                key={`role_badge_${editingRoleId ?? 'new'}_${formResetKey}`}
-                                preset="chat_role_badge"
-                                value={badgeDoc}
-                                onChange={setBadgeDoc}
-                                className="min-h-[32px] p-[5px] text-[11px] outline-none"
-                            />
-                        </div>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-[8px] max-sm:grid-cols-1">
-                    <div className="flex flex-col gap-[4px]">
-                        <label
-                            htmlFor="group-role-color-text"
-                            className="text-[10px] font-bold uppercase text-text-muted"
-                        >
-                            {t('chat.settings.roles_color')}
-                        </label>
-                        <div className="flex items-center gap-[6px]">
-                            <input
-                                type="color"
-                                value={ROLE_HEX_COLOR_REGEX.test(trimmedColor) ? trimmedColor : DEFAULT_PICKER_COLOR}
-                                onChange={(e) => setColorDraft(e.target.value)}
-                                aria-label={t('chat.settings.roles_color_picker')}
-                                className="w-[28px] h-[26px] border border-input-border bg-input-bg cursor-pointer p-0 shrink-0"
-                            />
-                            <input
-                                id="group-role-color-text"
-                                type="text"
-                                maxLength={7}
-                                value={colorDraft}
-                                onChange={(e) => setColorDraft(e.target.value)}
-                                placeholder={t('chat.settings.roles_color_placeholder')}
-                                className="flex-1 px-[6px] py-[4px] bg-input-bg border border-input-border text-text-main text-[11px] outline-none focus:border-theme-link"
-                            />
-                            {trimmedColor !== '' && (
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    onClick={() => setColorDraft('')}
-                                    className="px-[6px] py-[2px] text-[10px]"
-                                >
-                                    {t('chat.settings.roles_color_clear')}
-                                </Button>
+                    <div className="grid grid-cols-2 gap-[12px] max-sm:grid-cols-1">
+                        <div className="flex flex-col gap-[6px]">
+                            <label
+                                htmlFor="group-role-color-text"
+                                className="text-[10px] font-bold uppercase text-text-muted"
+                            >
+                                {t('chat.settings.roles_color')}
+                            </label>
+                            <div className="flex items-center gap-[6px]">
+                                <input
+                                    type="color"
+                                    value={previewColor ?? DEFAULT_PICKER_COLOR}
+                                    onChange={(e) => setColorDraft(e.target.value)}
+                                    aria-label={t('chat.settings.roles_color_picker')}
+                                    className="w-[30px] h-[28px] border border-input-border bg-input-bg cursor-pointer p-0 shrink-0"
+                                />
+                                <input
+                                    id="group-role-color-text"
+                                    type="text"
+                                    maxLength={7}
+                                    value={colorDraft}
+                                    onChange={(e) => setColorDraft(e.target.value)}
+                                    placeholder={t('chat.settings.roles_color_placeholder')}
+                                    className="flex-1 px-[7px] py-[5px] bg-input-bg border border-input-border text-text-main text-[11px] outline-none focus:border-theme-link"
+                                />
+                                {trimmedColor !== '' && (
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        onClick={() => setColorDraft('')}
+                                        className="px-[7px] py-[3px] text-[10px]"
+                                    >
+                                        {t('chat.settings.roles_color_clear')}
+                                    </Button>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-[4px] flex-wrap">
+                                {PRESET_ROLE_COLORS.map((hex) => (
+                                    <button
+                                        key={hex}
+                                        type="button"
+                                        onClick={() => setColorDraft(hex)}
+                                        aria-label={hex}
+                                        title={hex}
+                                        className={`w-[18px] h-[18px] border cursor-pointer p-0 ${
+                                            trimmedColor.toLowerCase() === hex.toLowerCase()
+                                                ? 'border-text-main scale-110'
+                                                : 'border-border'
+                                        }`}
+                                        style={{ backgroundColor: hex }}
+                                    />
+                                ))}
+                            </div>
+                            {!isColorValid && (
+                                <span className="text-[10px] text-theme-error">
+                                    {t('chat.settings.roles_color_invalid')}
+                                </span>
                             )}
                         </div>
-                        {!isColorValid && (
-                            <span className="text-[10px] text-theme-error">
-                                {t('chat.settings.roles_color_invalid')}
-                            </span>
-                        )}
-                    </div>
 
-                    <div className="flex flex-col gap-[4px]">
-                        <label
-                            htmlFor="group-role-priority"
-                            className="text-[10px] font-bold uppercase text-text-muted"
-                        >
-                            {t('chat.settings.roles_priority')}
-                        </label>
-                        <input
-                            id="group-role-priority"
-                            type="number"
-                            min={MIN_ROLE_PRIORITY}
-                            max={effectiveMaxPriority}
-                            step={1}
-                            value={priorityDraft}
-                            onChange={(e) => setPriorityDraft(e.target.value)}
-                            className="w-full px-[6px] py-[4px] bg-input-bg border border-input-border text-text-main text-[11px] outline-none focus:border-theme-link"
-                        />
-                        {!isPriorityValid && (
-                            <span className="text-[10px] text-theme-error">
-                                {t('chat.settings.roles_priority_invalid', {
+                        <div className="flex flex-col gap-[6px]">
+                            <label
+                                htmlFor="group-role-priority"
+                                className="text-[10px] font-bold uppercase text-text-muted"
+                            >
+                                {t('chat.settings.roles_priority')}
+                            </label>
+                            <input
+                                id="group-role-priority"
+                                type="number"
+                                min={MIN_ROLE_PRIORITY}
+                                max={effectiveMaxPriority}
+                                step={1}
+                                value={priorityDraft}
+                                onChange={(e) => setPriorityDraft(e.target.value)}
+                                className="w-full px-[7px] py-[5px] bg-input-bg border border-input-border text-text-main text-[11px] outline-none focus:border-theme-link"
+                            />
+                            <span className="text-[10px] text-text-muted">
+                                {t('chat.settings.roles_priority_hint', {
                                     min: MIN_ROLE_PRIORITY,
                                     max: effectiveMaxPriority,
                                 })}
                             </span>
-                        )}
+                            {!isPriorityValid && (
+                                <span className="text-[10px] text-theme-error">
+                                    {t('chat.settings.roles_priority_invalid', {
+                                        min: MIN_ROLE_PRIORITY,
+                                        max: effectiveMaxPriority,
+                                    })}
+                                </span>
+                            )}
+                        </div>
                     </div>
                 </div>
 
-                {renderPermissionGroup('chat.settings.roles_group_permissions', GROUP_ROLE_GENERAL_KEYS)}
-                {renderPermissionGroup(
-                    'chat.settings.roles_moderation_permissions',
-                    GROUP_ROLE_MODERATION_KEYS
-                )}
+                <div className="flex flex-col gap-[10px]">
+                    <div className="text-[10px] text-text-muted">
+                        {t('chat.settings.perm_hint_tristate')}
+                    </div>
 
-                <div className="flex justify-end gap-[6px]">
+                    {CHAT_ROLE_PERMISSION_BLOCKS.map((block) => {
+                        const grantableKeys = block.keys.filter(canGrantPermission);
+                        const blockState = getPermissionTriState(grantableKeys, permissionsDraft);
+                        const grantedInBlock = countGrantedPermissions(block.keys, permissionsDraft);
+
+                        return (
+                            <div key={block.id} className="border border-border bg-bg-box">
+                                <div className="px-[10px] py-[7px] bg-section-bg text-section-text border-b border-border flex items-center justify-between gap-[8px]">
+                                    <label
+                                        className={`inline-flex items-center gap-[8px] font-bold text-[11px] ${
+                                            grantableKeys.length > 0 && !isSaving
+                                                ? 'cursor-pointer'
+                                                : 'opacity-60 cursor-not-allowed'
+                                        }`}
+                                        title={t('chat.settings.roles_block_toggle_hint')}
+                                    >
+                                        <Checkbox
+                                            checked={blockState === 'all'}
+                                            indeterminate={blockState === 'some'}
+                                            disabled={grantableKeys.length === 0 || isSaving}
+                                            onChange={() => handleToggleBlock(block.keys)}
+                                        />
+                                        <span>{getBlockTitle(block.id)}</span>
+                                    </label>
+                                    <span className="text-[10px] text-text-muted">
+                                        {t('chat.settings.perm_granted_count', {
+                                            granted: grantedInBlock,
+                                            total: block.keys.length,
+                                        })}
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-2 max-sm:grid-cols-1 gap-px bg-border">
+                                    {block.keys.map((key) => {
+                                        const allowedToToggle = canGrantPermission(key);
+                                        return (
+                                            <label
+                                                key={key}
+                                                className={`flex items-center justify-between gap-[8px] px-[10px] py-[7px] bg-bg-box text-[11px] ${
+                                                    allowedToToggle && !isSaving
+                                                        ? 'cursor-pointer hover:bg-nav-hover'
+                                                        : 'opacity-50 cursor-not-allowed'
+                                                }`}
+                                            >
+                                                <span className="leading-tight">
+                                                    {t(`chat.permissions.${key}`)}
+                                                </span>
+                                                <Checkbox
+                                                    checked={permissionsDraft[key]}
+                                                    disabled={!allowedToToggle || isSaving}
+                                                    onChange={() => handleTogglePermission(key)}
+                                                />
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+
+                <div className="flex items-center justify-end gap-[8px] pt-[8px] border-t border-border">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={isSaving}
+                        onClick={backToList}
+                    >
+                        {t('chat.actions.cancel')}
+                    </Button>
                     <Button
                         type="button"
                         variant="primary"
                         disabled={!canSubmit}
                         onClick={handleSubmit}
                     >
-                        {editingRoleId !== null
-                            ? t('chat.actions.save')
-                            : t('chat.settings.roles_create_btn')}
+                        {isSaving
+                            ? t('common.loading')
+                            : editingRoleId !== null
+                              ? t('chat.actions.save')
+                              : t('chat.settings.roles_create_btn')}
                     </Button>
                 </div>
             </div>
+        );
+    }
+
+    return (
+        <div className="flex flex-col gap-[12px]">
+            <div className="flex items-center justify-between gap-[10px] p-[10px_12px] bg-bg-page border border-border">
+                <div className="flex items-center gap-[8px]">
+                    <span className="font-bold text-[12px] text-theme-link">
+                        {t('chat.settings.roles_list_title')}
+                    </span>
+                    <span className="px-[6px] py-[1px] text-[10px] bg-bg-box border border-border text-text-muted font-bold">
+                        {sortedRoles.length}
+                    </span>
+                </div>
+                <Button
+                    type="button"
+                    variant="primary"
+                    disabled={isSaving}
+                    onClick={openCreateForm}
+                >
+                    + {t('chat.settings.roles_create_btn')}
+                </Button>
+            </div>
 
             <div className="border border-border bg-bg-box divide-y divide-border">
-                <div className="bg-header-bg px-[12px] py-[6px] text-[11px] font-bold flex items-center justify-between">
-                    <span>{t('chat.settings.roles_list_title')}</span>
-                    <span className="text-[10px] font-normal text-text-muted">{sortedRoles.length}</span>
-                </div>
-
-                {isLoading ? (
-                    <div className="p-[14px] text-center text-text-muted">{t('common.loading')}</div>
+                {isLoading && sortedRoles.length === 0 ? (
+                    <div className="p-[20px] text-center text-text-muted">
+                        {t('common.loading')}
+                    </div>
                 ) : sortedRoles.length === 0 ? (
-                    <div className="p-[14px] text-center text-text-muted">
-                        {t('chat.settings.roles_empty')}
+                    <div className="p-[24px] text-center flex flex-col items-center gap-[10px]">
+                        <span className="text-[11px] text-text-muted">
+                            {t('chat.settings.roles_empty')}
+                        </span>
+                        <Button
+                            type="button"
+                            variant="primary"
+                            disabled={isSaving}
+                            onClick={openCreateForm}
+                        >
+                            + {t('chat.settings.roles_create_btn')}
+                        </Button>
                     </div>
                 ) : (
                     sortedRoles.map((role) => {
                         const validColor = isValidHexColor(role.color) ? role.color : null;
+                        const grantedCount = countGrantedPermissions(
+                            CHAT_ALL_PERMISSION_KEYS,
+                            role.permissions
+                        );
+
                         return (
-                            <div key={role.id} className="p-[10px_12px] flex flex-col gap-[6px]">
-                                <div className="flex items-center justify-between gap-[8px] flex-wrap">
-                                    <div className="flex items-center gap-[6px] flex-wrap min-w-0">
-                                        {validColor && (
-                                            <span
-                                                className="inline-block w-[10px] h-[10px] border border-border shrink-0"
-                                                style={{ backgroundColor: validColor }}
-                                            />
-                                        )}
-                                        <span className="font-bold text-[11px] text-text-main">
+                            <div key={role.id} className="p-[11px_12px] flex flex-col gap-[8px] hover:bg-bg-page/60 transition-colors">
+                                <div className="flex items-center justify-between gap-[10px]">
+                                    <div className="flex items-center gap-[10px] min-w-0 flex-wrap">
+                                        <span
+                                            className="text-[10px] px-[6px] py-[2px] bg-bg-page border border-border font-bold inline-flex items-center max-w-full truncate"
+                                            style={
+                                                validColor
+                                                    ? { borderColor: validColor, color: validColor }
+                                                    : undefined
+                                            }
+                                        >
                                             <RichText
                                                 text={parseRichText(role.name ?? role.name_plain)}
                                                 className="post-text [&_p]:inline [&_p]:m-0"
                                                 limit={100000}
                                             />
                                         </span>
-                                        {role.badge && (
-                                            <span
-                                                className="text-[9px] px-[4px] py-[0.5px] bg-bg-page border border-border text-text-muted inline-flex items-center"
-                                                style={
-                                                    validColor
-                                                        ? { borderColor: validColor, color: validColor }
-                                                        : undefined
-                                                }
-                                            >
-                                                <RichText
-                                                    text={parseRichText(role.badge)}
-                                                    className="post-text [&_p]:inline [&_p]:m-0"
-                                                    limit={100000}
-                                                />
-                                            </span>
-                                        )}
-                                        <span className="text-[10px] text-text-muted">
-                                            {t('chat.settings.roles_priority_badge', {
-                                                priority: role.priority,
-                                            })}
+                                        <span className="text-[10px] text-text-muted shrink-0">
+                                            {t('chat.settings.roles_priority')}: {role.priority}
                                         </span>
-                                        <span className="text-[10px] text-text-muted">
-                                            {t('chat.settings.roles_members_count', {
-                                                count: role.members_count,
+                                        <span className="text-[10px] text-text-muted shrink-0 max-sm:hidden">
+                                            {t('chat.settings.perm_granted_count', {
+                                                granted: grantedCount,
+                                                total: CHAT_ALL_PERMISSION_KEYS.length,
                                             })}
                                         </span>
                                     </div>
 
                                     {canManageRole(role) && (
-                                        <div className="flex items-center gap-[5px]">
-                                            <Button
-                                                type="button"
-                                                variant="secondary"
-                                                disabled={isSaving}
-                                                onClick={() => startEdit(role)}
-                                                className="px-[6px] py-[2px] text-[10px]"
-                                            >
-                                                {t('chat.settings.roles_edit_btn')}
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="danger"
-                                                disabled={isSaving}
-                                                onClick={() =>
-                                                    setConfirmDeleteId(
-                                                        confirmDeleteId === role.id ? null : role.id
-                                                    )
-                                                }
-                                                className="px-[6px] py-[2px] text-[10px]"
-                                            >
-                                                {t('action.delete')}
-                                            </Button>
+                                        <div className="flex items-center gap-[6px] shrink-0">
+                                            {confirmDeleteId === role.id ? (
+                                                <>
+                                                    <Button
+                                                        type="button"
+                                                        variant="secondary"
+                                                        disabled={isSaving}
+                                                        onClick={() => setConfirmDeleteId(null)}
+                                                    >
+                                                        {t('chat.actions.cancel')}
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="danger"
+                                                        disabled={isSaving}
+                                                        onClick={() => handleConfirmDelete(role.id)}
+                                                    >
+                                                        {isSaving ? t('common.loading') : t('action.delete')}
+                                                    </Button>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Button
+                                                        type="button"
+                                                        variant="secondary"
+                                                        disabled={isSaving}
+                                                        onClick={() => startEdit(role)}
+                                                    >
+                                                        {t('action.edit')}
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="danger"
+                                                        disabled={isSaving}
+                                                        onClick={() => setConfirmDeleteId(role.id)}
+                                                    >
+                                                        {t('action.delete')}
+                                                    </Button>
+                                                </>
+                                            )}
                                         </div>
                                     )}
                                 </div>
 
                                 {confirmDeleteId === role.id && (
-                                    <div className="flex items-center justify-between gap-[8px] bg-bg-page border border-border p-[8px] flex-wrap">
-                                        <span>
-                                            {t('chat.settings.roles_confirm_delete', {
-                                                name: role.name_plain,
-                                            })}
-                                        </span>
-                                        <div className="flex gap-[6px]">
-                                            <Button
-                                                type="button"
-                                                variant="secondary"
-                                                onClick={() => setConfirmDeleteId(null)}
-                                            >
-                                                {t('chat.actions.cancel')}
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="danger"
-                                                disabled={isSaving}
-                                                onClick={() => handleConfirmDelete(role.id)}
-                                            >
-                                                {t('action.delete')}
-                                            </Button>
-                                        </div>
+                                    <div className="px-[10px] py-[7px] bg-theme-error/10 border border-theme-error text-[10px] text-text-main">
+                                        {t('chat.settings.roles_delete_confirm')}
                                     </div>
                                 )}
                             </div>

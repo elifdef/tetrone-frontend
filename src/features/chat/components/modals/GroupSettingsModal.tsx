@@ -16,7 +16,13 @@ import {
 import { CloseIcon } from '@ui/Icons';
 import { useDateFormatter } from '@hooks/useDateFormatter';
 import { DEFAULT_AVATARS } from '@/utils/avatar';
-import { hasRichContent, parseRichText } from '../utils/messageParser';
+import { getPlainText, hasRichContent, parseRichText } from '../utils/messageParser';
+import {
+    CHAT_ROLE_RANK,
+    isFutureIsoDate,
+    resolveParticipantCustomRole,
+    sortGroupParticipants,
+} from '../utils/chatHelpers';
 import GroupRolesTab from './GroupRolesTab';
 import type {
     ChatCustomRoleData,
@@ -71,6 +77,7 @@ export interface GroupSettingsModalProps {
     ) => void;
     onDeleteRole?: (roleId: number, onSuccess?: () => void) => void;
     onAssignCustomRole?: (username: string, customRoleId: number | null) => void;
+    onDeleteGroup?: () => void;
 }
 
 const DEFAULT_PERMISSIONS: ChatPermissionsData = {
@@ -148,27 +155,9 @@ const PERMISSION_GROUPS: ReadonlyArray<{
     },
 ];
 
-const ROLE_RANK: Record<ChatRoleValue, number> = {
-    owner: 4,
-    admin: 3,
-    moderator: 2,
-    member: 1,
-};
-
 const PRIORITY_OWNER = 10000;
 const PRIORITY_ADMIN = 1000;
 const PRIORITY_MODERATOR = 100;
-
-function resolveCustomRole(
-    participant: ChatParticipantData,
-    roles: ChatCustomRoleData[]
-): ChatCustomRoleData | null {
-    if (participant.custom_role) return participant.custom_role;
-    if (participant.custom_role_id != null) {
-        return roles.find((r) => r.id === participant.custom_role_id) ?? null;
-    }
-    return null;
-}
 
 function getParticipantPriority(
     participant: ChatParticipantData,
@@ -184,18 +173,12 @@ function getParticipantPriority(
     if (participant.role === 'admin') {
         return PRIORITY_ADMIN;
     }
-    const customRole = resolveCustomRole(participant, roles);
+    const customRole = resolveParticipantCustomRole(participant, roles);
     const customPriority = customRole ? Math.max(1, customRole.priority) : 0;
     if (participant.role === 'moderator') {
         return Math.max(PRIORITY_MODERATOR, customPriority);
     }
     return customPriority;
-}
-
-function isFutureIsoDate(value?: string | null): boolean {
-    if (!value) return false;
-    const timestamp = Date.parse(value);
-    return !Number.isNaN(timestamp) && timestamp > Date.now();
 }
 
 export default function GroupSettingsModal({
@@ -227,6 +210,7 @@ export default function GroupSettingsModal({
     onUpdateRole,
     onDeleteRole,
     onAssignCustomRole,
+    onDeleteGroup,
 }: GroupSettingsModalProps) {
     const { t } = useTranslation();
     const formatDate = useDateFormatter();
@@ -256,6 +240,7 @@ export default function GroupSettingsModal({
     );
 
     const isOwner = currentRole === 'owner';
+    const canDeleteGroup = isOwner && (chat.can_delete_group ?? true);
     const isAdmin = currentRole === 'owner' || currentRole === 'admin';
     const isStaff = isAdmin || currentRole === 'moderator';
     const myPermissions = chat.my_permissions ?? null;
@@ -278,7 +263,7 @@ export default function GroupSettingsModal({
         if (currentRole === 'owner') return PRIORITY_OWNER;
         if (currentRole === 'admin') return PRIORITY_ADMIN;
         const customRole = myParticipant
-            ? resolveCustomRole(myParticipant, effectiveRoles)
+            ? resolveParticipantCustomRole(myParticipant, effectiveRoles)
             : chat.my_custom_role ?? null;
         const customPriority = customRole ? Math.max(1, customRole.priority) : 0;
         if (currentRole === 'moderator') {
@@ -322,6 +307,7 @@ export default function GroupSettingsModal({
     const [banReasonDraft, setBanReasonDraft] = useState<string>('');
     const [confirmTransferUser, setConfirmTransferUser] = useState<string | null>(null);
     const [confirmKickUser, setConfirmKickUser] = useState<string | null>(null);
+    const [deleteConfirmStep, setDeleteConfirmStep] = useState<0 | 1 | 2>(0);
 
     useEffect(() => {
         if (!availableTabs.includes(activeTab) && availableTabs.length > 0) {
@@ -345,10 +331,17 @@ export default function GroupSettingsModal({
         setBanningUser(null);
         setConfirmTransferUser(null);
         setConfirmKickUser(null);
+        setDeleteConfirmStep(0);
         setMembersSubTab('active');
         setMemberSearch('');
         setAvatarPreview(null);
     }, [chat.slug, isOpen]);
+
+    useEffect(() => {
+        if (!canDeleteGroup || activeTab !== 'general') {
+            setDeleteConfirmStep(0);
+        }
+    }, [canDeleteGroup, activeTab]);
 
     useEffect(() => {
         return () => {
@@ -426,21 +419,24 @@ export default function GroupSettingsModal({
     const filteredParticipants = useMemo(() => {
         const list = (chat.participants || []).filter((p) => p.user);
         const query = memberSearch.trim().toLowerCase();
-        if (!query) return list;
-
-        return list.filter((p) => {
-            const fullName = `${p.user?.first_name || ''} ${p.user?.last_name || ''}`.toLowerCase();
-            const username = (p.user?.username || '').toLowerCase();
-            const title = (p.custom_title || '').toLowerCase();
-            const roleName = (resolveCustomRole(p, effectiveRoles)?.name_plain || '').toLowerCase();
-            return (
-                fullName.includes(query) ||
-                username.includes(query) ||
-                title.includes(query) ||
-                roleName.includes(query)
-            );
-        });
-    }, [chat.participants, effectiveRoles, memberSearch]);
+        const filtered = !query
+            ? list
+            : list.filter((p) => {
+                  const fullName = `${p.user?.first_name || ''} ${p.user?.last_name || ''}`.toLowerCase();
+                  const username = (p.user?.username || '').toLowerCase();
+                  const title = (p.custom_title || '').toLowerCase();
+                  const roleName = (
+                      resolveParticipantCustomRole(p, effectiveRoles)?.name_plain || ''
+                  ).toLowerCase();
+                  return (
+                      fullName.includes(query) ||
+                      username.includes(query) ||
+                      title.includes(query) ||
+                      roleName.includes(query)
+                  );
+              });
+        return sortGroupParticipants(filtered, chat.owner_username, effectiveRoles);
+    }, [chat.participants, chat.owner_username, effectiveRoles, memberSearch]);
 
     if (!isOpen || availableTabs.length === 0) return null;
 
@@ -573,6 +569,15 @@ export default function GroupSettingsModal({
 
     const hasCustomAvatar = Boolean(avatarPreview ?? chat.avatar);
     const displayedAvatar = avatarPreview ?? chat.avatar ?? DEFAULT_AVATARS.conversation;
+    const displayGroupTitle =
+        getPlainText(chat.title).trim() || t('chat.modals.group_title_placeholder');
+
+    const handleConfirmDeleteGroup = () => {
+        if (!canDeleteGroup || !onDeleteGroup) return;
+        setDeleteConfirmStep(0);
+        onDeleteGroup();
+        onClose();
+    };
 
     return (
         <Modal
@@ -797,6 +802,89 @@ export default function GroupSettingsModal({
                                 </div>
                             </div>
                         )}
+
+                        {canDeleteGroup && onDeleteGroup && (
+                            <div className="flex flex-col gap-[10px] bg-bg-page border border-theme-error/50 p-[12px]">
+                                <div className="flex flex-col gap-[2px]">
+                                    <span className="font-bold text-theme-error">
+                                        {t('chat.settings.delete_section_title')}
+                                    </span>
+                                    <span className="text-[10px] text-text-muted">
+                                        {t('chat.settings.delete_section_hint')}
+                                    </span>
+                                </div>
+
+                                {deleteConfirmStep === 0 && (
+                                    <div className="flex justify-end">
+                                        <Button
+                                            type="button"
+                                            variant="danger"
+                                            onClick={() => setDeleteConfirmStep(1)}
+                                        >
+                                            {t('chat.info_modal.delete_group_btn')}
+                                        </Button>
+                                    </div>
+                                )}
+
+                                {deleteConfirmStep === 1 && (
+                                    <div className="flex flex-col gap-[8px] border-t border-theme-error/30 pt-[10px]">
+                                        <span className="font-bold text-theme-error">
+                                            {t('chat.info_modal.delete_group_step1_title')}
+                                        </span>
+                                        <span className="text-[10px] text-text-main">
+                                            {t('chat.info_modal.delete_group_step1_desc', {
+                                                title: displayGroupTitle,
+                                            })}
+                                        </span>
+                                        <div className="flex justify-end gap-[6px] flex-wrap">
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                onClick={() => setDeleteConfirmStep(0)}
+                                            >
+                                                {t('chat.actions.cancel')}
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="danger"
+                                                onClick={() => setDeleteConfirmStep(2)}
+                                            >
+                                                {t('chat.info_modal.delete_group_step1_confirm')}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {deleteConfirmStep === 2 && (
+                                    <div className="flex flex-col gap-[8px] border-t border-theme-error/30 pt-[10px]">
+                                        <span className="font-bold text-theme-error">
+                                            {t('chat.info_modal.delete_group_step2_title')}
+                                        </span>
+                                        <span className="text-[10px] text-text-main">
+                                            {t('chat.info_modal.delete_group_step2_desc', {
+                                                title: displayGroupTitle,
+                                            })}
+                                        </span>
+                                        <div className="flex justify-end gap-[6px] flex-wrap">
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                onClick={() => setDeleteConfirmStep(1)}
+                                            >
+                                                {t('chat.info_modal.delete_group_back')}
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="danger"
+                                                onClick={handleConfirmDeleteGroup}
+                                            >
+                                                {t('chat.info_modal.delete_group_step2_confirm')}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -925,15 +1013,18 @@ export default function GroupSettingsModal({
                                         const canRestrict = canRestrictMembers && canOutrank;
                                         const canKick = canKickMembers && canOutrank;
                                         const canBan = canBanMembers && canOutrank;
+                                        const canEditOwnTitle =
+                                            isAdmin ||
+                                            (currentRole === 'moderator' &&
+                                                (myPermissions?.edit_own_tags ?? true));
                                         const canEditTitle =
                                             (hasModerationAbility && canOutrank) ||
-                                            (username === currentUsername &&
-                                                (isAdmin || Boolean(myPermissions?.edit_own_tags)));
+                                            (username === currentUsername && canEditOwnTitle);
                                         const canChangeRole =
-                                            Boolean(currentRole) &&
+                                            currentRole !== null &&
                                             isAdmin &&
                                             isNotSelfOrOwner &&
-                                            ROLE_RANK[currentRole!] > ROLE_RANK[p.role];
+                                            CHAT_ROLE_RANK[currentRole] > CHAT_ROLE_RANK[p.role];
                                         const canAssignRole =
                                             canManageRoles &&
                                             canOutrank &&
@@ -941,7 +1032,10 @@ export default function GroupSettingsModal({
                                                 p.custom_role_id != null);
                                         const canTransfer = isOwner && username !== currentUsername;
                                         const isRestricted = isFutureIsoDate(p.restricted_until);
-                                        const customRole = resolveCustomRole(p, effectiveRoles);
+                                        const customRole = resolveParticipantCustomRole(
+                                            p,
+                                            effectiveRoles
+                                        );
                                         const customRoleColor = isValidHexColor(customRole?.color)
                                             ? customRole.color
                                             : null;
@@ -964,7 +1058,12 @@ export default function GroupSettingsModal({
                                                                 <span className="text-[10px] text-text-muted">
                                                                     @{username}
                                                                 </span>
-                                                                {customRole ? (
+                                                                {p.role !== 'member' && (
+                                                                    <span className="text-[9px] px-[5px] py-[0.5px] bg-bg-page border border-theme-link/40 text-theme-link font-bold">
+                                                                        {getRoleLabel(p.role)}
+                                                                    </span>
+                                                                )}
+                                                                {customRole && (
                                                                     <span
                                                                         className="text-[9px] px-[5px] py-[0.5px] bg-bg-page border border-border text-text-muted inline-flex items-center"
                                                                         style={
@@ -978,20 +1077,18 @@ export default function GroupSettingsModal({
                                                                     >
                                                                         <RichText
                                                                             text={parseRichText(
-                                                                                customRole.badge ??
-                                                                                    customRole.name ??
+                                                                                customRole.name ??
                                                                                     customRole.name_plain
                                                                             )}
                                                                             className="post-text [&_p]:inline [&_p]:m-0"
                                                                             limit={100000}
                                                                         />
                                                                     </span>
-                                                                ) : (
-                                                                    p.custom_title && (
-                                                                        <span className="text-[9px] px-[5px] py-[0.5px] bg-bg-page border border-border text-text-muted">
-                                                                            {p.custom_title}
-                                                                        </span>
-                                                                    )
+                                                                )}
+                                                                {p.custom_title && p.custom_title.trim().length > 0 && (
+                                                                    <span className="text-[9px] px-[5px] py-[0.5px] bg-bg-page border border-border text-text-muted">
+                                                                        {p.custom_title.trim()}
+                                                                    </span>
                                                                 )}
                                                                 {isRestricted && (
                                                                     <span className="text-[9px] px-[5px] py-[0.5px] bg-bg-page border border-theme-error/50 text-theme-error">

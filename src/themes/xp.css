@@ -359,7 +359,7 @@
    6. ЧЕКБОКСИ ТА РАДІОКНОПКИ
    ========================================= */
 @layer components {
-    :root[data-style="xp"] input[type="checkbox"],
+    :root[data-style="xp"] input[type="checkbox"]:not([data-custom-checkbox="true"]),
     :root[data-style="xp"] input[type="radio"] {
         appearance: none;
         -webkit-appearance: none;
@@ -374,7 +374,7 @@
         box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1);
     }
 
-    :root[data-style="xp"] input[type="checkbox"]:checked::before {
+    :root[data-style="xp"] input[type="checkbox"]:not([data-custom-checkbox="true"]):checked::before {
         content: "";
         position: absolute;
         top: 1px;
@@ -386,21 +386,33 @@
         transform: rotate(45deg);
     }
 
-    :root[data-style="xp"][data-theme="dark"] input[type="checkbox"] {
+    :root[data-style="xp"][data-theme="dark"] input[type="checkbox"]:not([data-custom-checkbox="true"]) {
         background: linear-gradient(135deg, #333333 0%, #111111 100%);
         border-color: #555555;
     }
-    :root[data-style="xp"][data-theme="dark"] input[type="checkbox"]:checked::before {
+    :root[data-style="xp"][data-theme="dark"] input[type="checkbox"]:not([data-custom-checkbox="true"]):checked::before {
         border-color: #ea6406;
     }
 
-    :root[data-style="xp"] input[type="checkbox"]:disabled {
+    :root[data-style="xp"] input[type="checkbox"]:not([data-custom-checkbox="true"]):disabled {
         background: #ebebe4;
         border-color: #aca899;
         box-shadow: none;
     }
-    :root[data-style="xp"] input[type="checkbox"]:disabled:checked::before {
+    :root[data-style="xp"] input[type="checkbox"]:not([data-custom-checkbox="true"]):disabled:checked::before {
         border-color: #aca899;
+    }
+
+    :root[data-style="xp"] input[type="checkbox"][data-custom-checkbox="true"] {
+        border-color: #1c5180;
+    }
+    :root[data-style="xp"][data-theme="dark"] input[type="checkbox"][data-custom-checkbox="true"] {
+        border-color: #555555;
+    }
+    :root[data-style="xp"] input[type="checkbox"][data-custom-checkbox="true"]:checked,
+    :root[data-style="xp"] input[type="checkbox"][data-custom-checkbox="true"]:indeterminate {
+        background-color: var(--theme-brand);
+        border-color: var(--theme-brand);
     }
 
     :root[data-style="xp"] input[type="radio"] {

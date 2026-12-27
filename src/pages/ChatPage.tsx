@@ -110,6 +110,12 @@ export default function ChatPage() {
                     onUpdateRole={layoutProps.handleUpdateRole}
                     onDeleteRole={layoutProps.handleDeleteRole}
                     onAssignCustomRole={layoutProps.handleAssignCustomRole}
+                    onDeleteGroup={() => {
+                        if (layoutProps.activeChat) {
+                            layoutProps.handleDeleteGroup(layoutProps.activeChat.slug);
+                        }
+                        setIsInfoOpen(false);
+                    }}
                     onDeleteChat={() => {
                         if (layoutProps.activeChat) {
                             layoutProps.handleDeleteChat(layoutProps.activeChat.slug, true);

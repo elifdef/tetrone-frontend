@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { Dispatch, MouseEvent, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
-import Button from '@ui/Button';
 import ConversationList from './ConversationList';
 import ChatWindow from './ChatWindow';
 import type { ChatWindowProps } from './ChatWindow';
@@ -16,8 +15,11 @@ import type { TipTapDoc } from '@/types/tiptap';
 import type { UserData } from '@/types/user';
 import type { ChatAttachmentPreview, ChatData, ChatMessageItem } from '@/types/chat';
 
-
-export interface ChatLayoutProps extends Omit<ChatWindowProps, 'activeChat' | 'getTypingText' | 'onOpenDateModal' | 'onOpenReportModal' | 'onStartForward'> {
+export interface ChatLayoutProps
+    extends Omit<
+        ChatWindowProps,
+        'activeChat' | 'getTypingText' | 'onOpenDateModal' | 'onOpenReportModal' | 'onStartForward'
+    > {
     currentUser: UserData | null | undefined;
     friendsList?: UserData[];
     chats: ChatData[];
@@ -52,6 +54,7 @@ export default function ChatLayout(props: ChatLayoutProps) {
         currentUser,
         friendsList = [],
         chats,
+        allChats,
         openedChats,
         draftsMap = {},
         draftFilesMap = {},
@@ -83,7 +86,10 @@ export default function ChatLayout(props: ChatLayoutProps) {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isDateModalOpen, setIsDateModalOpen] = useState(false);
     const [selectedDateJump, setSelectedDateJump] = useState('');
-    const [reportModalState, setReportModalState] = useState<ReportModalState>({ isOpen: false, messageUuid: null });
+    const [reportModalState, setReportModalState] = useState<ReportModalState>({
+        isOpen: false,
+        messageUuid: null,
+    });
 
     const handleGetTypingText = (chat: ChatData, forceTyping = false) =>
         getTypingText(chat, currentUser, t, forceTyping);
@@ -151,7 +157,9 @@ export default function ChatLayout(props: ChatLayoutProps) {
                             setSelectedDateJump(dateKey);
                             setIsDateModalOpen(true);
                         }}
-                        onOpenReportModal={(uuid) => setReportModalState({ isOpen: true, messageUuid: uuid })}
+                        onOpenReportModal={(uuid) =>
+                            setReportModalState({ isOpen: true, messageUuid: uuid })
+                        }
                     />
                 )}
             </div>
@@ -159,6 +167,7 @@ export default function ChatLayout(props: ChatLayoutProps) {
             <ChatModals
                 currentUser={currentUser}
                 friendsList={friendsList}
+                allChats={allChats ?? chats}
                 isCreateModalOpen={isCreateModalOpen}
                 setIsCreateModalOpen={setIsCreateModalOpen}
                 handleCreateNewChat={handleCreateNewChat}

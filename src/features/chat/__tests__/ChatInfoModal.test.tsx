@@ -30,7 +30,7 @@ vi.mock('@ui/ImagePreviewModal', () => ({
         ) : null,
 }));
 
-vi.mock('../modals/info/VideoPreviewModal', () => ({
+vi.mock('../components/modals/info/VideoPreviewModal', () => ({
     default: ({
         video,
         onClose,
@@ -48,7 +48,7 @@ vi.mock('../modals/info/VideoPreviewModal', () => ({
         ) : null,
 }));
 
-vi.mock('../modals/info/GroupInfoSection', () => ({
+vi.mock('../components/modals/info/GroupInfoSection', () => ({
     default: ({ onOpenSettings }: { onOpenSettings?: () => void }) => (
         <div data-testid="group-info">
             {onOpenSettings && (
@@ -60,13 +60,27 @@ vi.mock('../modals/info/GroupInfoSection', () => ({
     ),
 }));
 
-vi.mock('../modals/info/PrivateChatInfoSection', () => ({
+vi.mock('../components/modals/info/PrivateChatInfoSection', () => ({
     default: () => <div data-testid="private-info" />,
 }));
 
-vi.mock('../modals/GroupSettingsModal', () => ({
-    default: ({ isOpen }: { isOpen: boolean }) =>
-        isOpen ? <div data-testid="group-settings" /> : null,
+vi.mock('../components/modals/GroupSettingsModal', () => ({
+    default: ({
+        isOpen,
+        onDeleteGroup,
+    }: {
+        isOpen: boolean;
+        onDeleteGroup?: () => void;
+    }) =>
+        isOpen ? (
+            <div data-testid="group-settings">
+                {onDeleteGroup && (
+                    <button type="button" onClick={onDeleteGroup}>
+                        settings-delete-group
+                    </button>
+                )}
+            </div>
+        ) : null,
 }));
 
 const baseChat: ChatData = {

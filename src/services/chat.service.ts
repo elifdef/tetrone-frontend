@@ -2,6 +2,7 @@ import fetchClient from '../api/client';
 import type { ApiRequestHandle } from '@/types/api';
 import type {
     BannedMembersResponse,
+    ChatAuditLogsResponse,
     ChatCustomRoleResponse,
     ChatCustomRolesResponse,
     ChatDeleteResponse,
@@ -15,6 +16,7 @@ import type {
     ChatPermissionsOverride,
     ChatPinMessageResponse,
     ChatRoleValue,
+    GroupDeletedResponse,
     GroupInfoUpdatedResponse,
     GroupMemberInvitedResponse,
     GroupMemberKickedResponse,
@@ -293,6 +295,12 @@ const ChatService = {
         });
     },
 
+    deleteGroup: (slug: string): ApiRequestHandle<GroupDeletedResponse> => {
+        return fetchClient<GroupDeletedResponse>(`/chats/${encodeURIComponent(slug)}/group`, {
+            method: 'DELETE',
+        });
+    },
+
     updateGroupInfo: (
         slug: string,
         title: TipTapDoc | string | null,
@@ -454,6 +462,25 @@ const ChatService = {
         );
     },
 
+    getAuditLogs: (
+        slug: string,
+        page = 1,
+        perPage?: number
+    ): ApiRequestHandle<ChatAuditLogsResponse> => {
+        const params = new URLSearchParams();
+        params.set('page', String(page));
+        if (perPage !== undefined) {
+            params.set('per_page', String(perPage));
+        }
+
+        return fetchClient<ChatAuditLogsResponse>(
+            `/chats/${encodeURIComponent(slug)}/logs?${params.toString()}`,
+            {
+                method: 'GET',
+            }
+        );
+    },
+
     listRoles: (slug: string): ApiRequestHandle<ChatCustomRolesResponse> => {
         return fetchClient<ChatCustomRolesResponse>(
             `/chats/${encodeURIComponent(slug)}/roles`,
@@ -474,7 +501,6 @@ const ChatService = {
                 body: {
                     ...payload,
                     name: JSON.stringify(payload.name),
-                    badge: payload.badge ? JSON.stringify(payload.badge) : null,
                 },
             }
         );
@@ -492,7 +518,6 @@ const ChatService = {
                 body: {
                     ...payload,
                     name: JSON.stringify(payload.name),
-                    badge: payload.badge ? JSON.stringify(payload.badge) : null,
                 },
             }
         );

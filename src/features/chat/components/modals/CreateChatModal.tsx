@@ -4,13 +4,15 @@ import { useTranslation } from 'react-i18next';
 import Button from '@ui/Button';
 import Avatar from '@ui/Avatar';
 import { CloseIcon } from '@ui/Icons';
-import Modal from '@components/modals/Modal.jsx';
+import Modal from '@components/modals/Modal';
 import RichText from '@common/RichText';
 import SmartEditor from '@components/editor/SmartEditor';
 import { getPresetConfig, getTipTapTextLength } from '@components/editor/presets';
 import { DEFAULT_AVATARS } from '@/utils/avatar';
-import userService from '@/services/user.service';
 import { hasRichContent } from '../utils/messageParser';
+import { getUserDisplayName } from '../utils/chatHelpers';
+import MemberCandidatePicker from './MemberCandidatePicker';
+import type { ChatData } from '@/types/chat';
 import type { TipTapDoc, UserData } from '@/types/user';
 
 export interface CreateGroupChatPayload {
@@ -28,6 +30,7 @@ export interface CreateChatModalProps {
     onClose: () => void;
     currentUser: UserData | null | undefined;
     friendsList?: UserData[];
+    allChats?: ChatData[];
     onCreateNewChat: (payload: CreateGroupChatPayload) => void;
 }
 
@@ -36,6 +39,7 @@ export default function CreateChatModal({
     onClose,
     currentUser,
     friendsList = [],
+    allChats = [],
     onCreateNewChat,
 }: CreateChatModalProps) {
     const { t } = useTranslation();
@@ -45,11 +49,7 @@ export default function CreateChatModal({
     const [groupDesc, setGroupDesc] = useState<TipTapDoc | null>(null);
     const [avatarFile, setAvatarFile] = useState<File | null>(null);
     const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-
     const [selectedUsers, setSelectedUsers] = useState<UserData[]>([]);
-    const [memberSearch, setMemberSearch] = useState<string>('');
-    const [remoteUsers, setRemoteUsers] = useState<UserData[]>([]);
-    const [isSearchingUsers, setIsSearchingUsers] = useState<boolean>(false);
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
     useEffect(() => {
@@ -60,40 +60,6 @@ export default function CreateChatModal({
         };
     }, [avatarPreview]);
 
-    useEffect(() => {
-        if (!isOpen) return undefined;
-        const query = memberSearch.trim();
-        if (query.length < 2) {
-            setRemoteUsers([]);
-            setIsSearchingUsers(false);
-            return undefined;
-        }
-
-        let isCancelled = false;
-        setIsSearchingUsers(true);
-
-        const timer = setTimeout(() => {
-            userService
-                .searchUsers(query)
-                .onSuccess((res) => {
-                    if (isCancelled) return;
-                    const list = Array.isArray(res?.users) ? res.users : [];
-                    setRemoteUsers(list);
-                })
-                .onError(() => {
-                    if (!isCancelled) setRemoteUsers([]);
-                })
-                .onFinally(() => {
-                    if (!isCancelled) setIsSearchingUsers(false);
-                });
-        }, 280);
-
-        return () => {
-            isCancelled = true;
-            clearTimeout(timer);
-        };
-    }, [memberSearch, isOpen]);
-
     const resetForm = () => {
         if (avatarPreview) {
             URL.revokeObjectURL(avatarPreview);
@@ -103,8 +69,6 @@ export default function CreateChatModal({
         setAvatarFile(null);
         setAvatarPreview(null);
         setSelectedUsers([]);
-        setMemberSearch('');
-        setRemoteUsers([]);
         setIsSubmitting(false);
         if (avatarInputRef.current) {
             avatarInputRef.current.value = '';
@@ -138,32 +102,6 @@ export default function CreateChatModal({
             avatarInputRef.current.value = '';
         }
     };
-
-    const availableUsers = useMemo(() => {
-        const query = memberSearch.trim().toLowerCase();
-        const combinedMap = new Map<string, UserData>();
-
-        friendsList.forEach((u) => {
-            if (u?.username && u.username !== currentUser?.username) {
-                combinedMap.set(u.username, u);
-            }
-        });
-
-        remoteUsers.forEach((u) => {
-            if (u?.username && u.username !== currentUser?.username && !combinedMap.has(u.username)) {
-                combinedMap.set(u.username, u);
-            }
-        });
-
-        const list = Array.from(combinedMap.values());
-        if (!query) return list;
-
-        return list.filter((u) => {
-            const fullName = `${u.first_name || ''} ${u.last_name || ''}`.toLowerCase();
-            const username = u.username.toLowerCase();
-            return fullName.includes(query) || username.includes(query);
-        });
-    }, [friendsList, remoteUsers, memberSearch, currentUser?.username]);
 
     const selectedUsernamesSet = useMemo(
         () => new Set(selectedUsers.map((u) => u.username)),
@@ -248,14 +186,14 @@ export default function CreateChatModal({
             <form
                 id="createGroupChatForm"
                 onSubmit={handleSubmit}
-                className="flex flex-col font-tahoma text-[11px] text-text-main overflow-y-auto custom-scrollbar"
+                className="flex flex-col font-tahoma text-[11px] text-text-main overflow-y-auto"
             >
-                <div className="px-[16px] py-[14px] bg-header-bg border-b border-border flex items-center gap-[14px] max-sm:flex-col max-sm:items-start">
+                <div className="px-[16px] py-[14px] bg-bg-page border-b border-border flex items-center gap-[14px] max-sm:flex-col max-sm:items-start">
                     <div className="relative shrink-0">
                         <div
                             onClick={() => avatarInputRef.current?.click()}
                             title={t('chat.modals.group_avatar')}
-                            className="group relative w-[78px] h-[78px] border border-border bg-bg-box overflow-hidden cursor-pointer transition-colors hover:border-theme-link"
+                            className="group relative w-[74px] h-[74px] border border-border bg-bg-box overflow-hidden cursor-pointer transition-colors hover:border-theme-link"
                         >
                             <img
                                 src={displayedAvatar}
@@ -271,6 +209,7 @@ export default function CreateChatModal({
                                 type="button"
                                 onClick={handleRemoveAvatar}
                                 title={t('action.delete')}
+                                aria-label={t('action.delete')}
                                 className="absolute -top-[6px] -right-[6px] w-[18px] h-[18px] bg-bg-box border border-border text-text-muted hover:text-theme-error flex items-center justify-center cursor-pointer p-0"
                             >
                                 <CloseIcon width={10} height={10} />
@@ -298,7 +237,7 @@ export default function CreateChatModal({
                             )}
                         </div>
                         <span className="text-[10px] text-text-muted">
-                            {t('chat.modals.selected_participants', { count: selectedUsers.length + 1 })}
+                            {t('chat.participants_count', { count: selectedUsers.length + 1 })}
                         </span>
                     </div>
                 </div>
@@ -308,7 +247,8 @@ export default function CreateChatModal({
                         <div className="flex flex-col gap-[4px]">
                             <div className="flex items-center justify-between gap-[8px]">
                                 <label className="font-bold text-[11px] text-theme-link">
-                                    {t('chat.info_modal.group_title')} <span className="text-theme-error">*</span>
+                                    {t('chat.info_modal.group_title')}{' '}
+                                    <span className="text-theme-error">*</span>
                                 </label>
                                 <span
                                     className={`text-[10px] ${
@@ -374,7 +314,7 @@ export default function CreateChatModal({
                         </div>
 
                         {selectedUsers.length > 0 ? (
-                            <div className="flex flex-wrap gap-[5px] p-[8px] bg-bg-page border border-border max-h-[82px] overflow-y-auto custom-scrollbar">
+                            <div className="flex flex-wrap gap-[5px] p-[8px] bg-bg-page border border-border max-h-[82px] overflow-y-auto">
                                 {selectedUsers.map((u) => (
                                     <div
                                         key={u.username}
@@ -385,12 +325,13 @@ export default function CreateChatModal({
                                             className="w-[18px] h-[18px] object-cover border border-border shrink-0"
                                         />
                                         <span className="max-w-[130px] truncate font-bold">
-                                            {u.first_name || u.username}
+                                            {getUserDisplayName(u)}
                                         </span>
                                         <button
                                             type="button"
                                             onClick={() => toggleUserSelection(u)}
                                             title={t('action.delete')}
+                                            aria-label={t('action.delete')}
                                             className="bg-transparent border-none p-0 ml-[1px] text-text-muted hover:text-theme-error flex items-center justify-center cursor-pointer"
                                         >
                                             <CloseIcon width={10} height={10} />
@@ -404,81 +345,15 @@ export default function CreateChatModal({
                             </div>
                         )}
 
-                        <div className="relative flex items-center border border-input-border bg-input-bg focus-within:border-theme-link">
-                            <input
-                                type="text"
-                                value={memberSearch}
-                                onChange={(e) => setMemberSearch(e.target.value)}
-                                placeholder={t('chat.modals.search_users_placeholder')}
-                                className="w-full px-[8px] py-[7px] pr-[26px] bg-transparent border-none text-[11px] text-text-main outline-none"
-                            />
-                            {memberSearch && (
-                                <button
-                                    type="button"
-                                    onClick={() => setMemberSearch('')}
-                                    title={t('action.close')}
-                                    className="absolute right-[7px] bg-transparent border-none p-0 text-text-muted hover:text-theme-link flex items-center justify-center cursor-pointer"
-                                >
-                                    <CloseIcon width={11} height={11} />
-                                </button>
-                            )}
-                        </div>
-
-                        <div className="border border-border bg-bg-box max-h-[190px] overflow-y-auto custom-scrollbar divide-y divide-border">
-                            {isSearchingUsers && availableUsers.length === 0 ? (
-                                <div className="p-[16px] text-center text-[11px] text-text-muted">
-                                    {t('chat.modals.loading_users')}
-                                </div>
-                            ) : availableUsers.length === 0 ? (
-                                <div className="p-[16px] text-center text-[11px] text-text-muted">
-                                    {t('chat.modals.no_users_found')}
-                                </div>
-                            ) : (
-                                availableUsers.map((userItem) => {
-                                    const isChecked = selectedUsernamesSet.has(userItem.username);
-                                    return (
-                                        <div
-                                            key={userItem.username}
-                                            onClick={() => toggleUserSelection(userItem)}
-                                            className={`flex items-center justify-between gap-[10px] px-[10px] py-[7px] cursor-pointer transition-colors ${
-                                                isChecked
-                                                    ? 'bg-[rgba(91,155,213,0.12)]'
-                                                    : 'hover:bg-bg-hover'
-                                            }`}
-                                        >
-                                            <div className="flex items-center gap-[9px] min-w-0">
-                                                <Avatar
-                                                    user={userItem}
-                                                    className="w-[30px] h-[30px] object-cover border border-border shrink-0"
-                                                />
-                                                <div className="flex flex-col min-w-0">
-                                                    <span className="font-bold text-[11px] text-theme-link truncate">
-                                                        {userItem.first_name || userItem.username} {userItem.last_name || ''}
-                                                    </span>
-                                                    <span className="text-[10px] text-text-muted truncate">
-                                                        @{userItem.username}
-                                                    </span>
-                                                </div>
-                                            </div>
-
-                                            <span
-                                                className={`w-[15px] h-[15px] border flex items-center justify-center shrink-0 transition-colors ${
-                                                    isChecked
-                                                        ? 'border-theme-link bg-theme-link text-white'
-                                                        : 'border-input-border bg-bg-page'
-                                                }`}
-                                            >
-                                                {isChecked && (
-                                                    <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2">
-                                                        <polyline points="2,6.5 4.8,9.2 10,3" />
-                                                    </svg>
-                                                )}
-                                            </span>
-                                        </div>
-                                    );
-                                })
-                            )}
-                        </div>
+                        <MemberCandidatePicker
+                            mode="multi"
+                            allChats={allChats}
+                            friendsList={friendsList}
+                            currentUsername={currentUser?.username ?? null}
+                            selectedUsernames={selectedUsernamesSet}
+                            onToggleUser={toggleUserSelection}
+                            maxHeightClass="max-h-[210px]"
+                        />
                     </div>
                 </div>
             </form>

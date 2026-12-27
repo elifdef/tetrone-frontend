@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
 import chatService from '@/services/chat.service';
 import type { ChatData, ChatMessageItem, TypingUserInfo } from '@/types/chat';
 import type { UserData } from '@/types/user';
@@ -64,6 +64,10 @@ export interface UseChatSocketParams {
     onChatRemoved?: (slug: string, reason?: string) => void;
 }
 
+const TYPING_THROTTLE_MS = 1500;
+const TYPING_STOP_DELAY_MS = 2500;
+const TYPING_EXPIRE_MS = 5000;
+
 const playIncomingMessageSound = (): void => {
     try {
         const audio = new Audio('/sounds/IR End.mp3');
@@ -107,6 +111,40 @@ const normalizeSocketMessage = (
     };
 };
 
+const resolveTypingUserInfo = (
+    chat: ChatData,
+    senderUsername: string,
+    incomingUser?: TypingUserInfo
+): TypingUserInfo => {
+    if (incomingUser && (incomingUser.first_name || incomingUser.last_name)) {
+        return {
+            ...incomingUser,
+            username: incomingUser.username || senderUsername,
+        };
+    }
+    const participantUser = chat.participants?.find((p) => p.user?.username === senderUsername)?.user;
+    if (participantUser) {
+        return {
+            username: participantUser.username,
+            first_name: participantUser.first_name,
+            last_name: participantUser.last_name,
+            avatar: participantUser.avatar,
+        };
+    }
+    if (!chat.is_group && chat.target_user?.username === senderUsername) {
+        return {
+            username: chat.target_user.username,
+            first_name: chat.target_user.first_name,
+            last_name: chat.target_user.last_name,
+            avatar: chat.target_user.avatar,
+        };
+    }
+    return incomingUser || {
+        username: senderUsername,
+        first_name: senderUsername,
+    };
+};
+
 export function useChatSocket({
     socket,
     activeChatSlug,
@@ -117,13 +155,95 @@ export function useChatSocket({
     setMessagesMap,
     onChatRemoved,
 }: UseChatSocketParams) {
-    const [typingUsers, setTypingUsers] = useState<Record<string, TypingUserInfo>>({});
-    const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [typingUsersByChat, setTypingUsersByChat] = useState<
+        Record<string, Record<string, TypingUserInfo>>
+    >({});
+    const typingStopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const lastTypingEmitRef = useRef<number>(0);
+    const isCurrentlyTypingRef = useRef<boolean>(false);
+    const typingExpireTimersRef = useRef(new Map());
     const onChatRemovedRef = useRef(onChatRemoved);
 
     useEffect(() => {
         onChatRemovedRef.current = onChatRemoved;
     }, [onChatRemoved]);
+
+    useEffect(() => {
+        const timers = typingExpireTimersRef.current;
+        return () => {
+            timers.forEach((timer) => clearTimeout(timer));
+            timers.clear();
+        };
+    }, []);
+
+    const clearIncomingTypingUser = useCallback(
+        (slug: string, username: string) => {
+            const timerKey = `${slug}:${username}`;
+            const existingTimer = typingExpireTimersRef.current.get(timerKey);
+            if (existingTimer) {
+                clearTimeout(existingTimer);
+                typingExpireTimersRef.current.delete(timerKey);
+            }
+
+            setTypingUsersByChat((prev) => {
+                const chatMap = prev[slug];
+                if (!chatMap || !(username in chatMap)) return prev;
+
+                const nextChatMap = { ...chatMap };
+                delete nextChatMap[username];
+                const hasRemaining = Object.keys(nextChatMap).length > 0;
+
+                if (!hasRemaining) {
+                    const next = { ...prev };
+                    delete next[slug];
+                    return next;
+                }
+                return { ...prev, [slug]: nextChatMap };
+            });
+
+            setChats((prevChats) =>
+                prevChats.map((c) => {
+                    if (c.slug !== slug) return c;
+                    const currentTypers = Array.isArray(c.typing_users) ? c.typing_users : [];
+                    const nextTypers = currentTypers.filter((u) => u.username !== username);
+                    return {
+                        ...c,
+                        typing_users: nextTypers,
+                        is_typing: nextTypers.length > 0,
+                    };
+                })
+            );
+        },
+        [setChats]
+    );
+
+    const emitTypingStop = useCallback(
+        (slug: string, receiverUsername?: string) => {
+            if (typingStopTimeoutRef.current) {
+                clearTimeout(typingStopTimeoutRef.current);
+                typingStopTimeoutRef.current = null;
+            }
+            if (socket && isCurrentlyTypingRef.current) {
+                socket.emit('typing_stop', {
+                    chat_slug: slug,
+                    receiver_username: receiverUsername,
+                });
+            }
+            isCurrentlyTypingRef.current = false;
+            lastTypingEmitRef.current = 0;
+        },
+        [socket]
+    );
+
+    useEffect(() => {
+        const slug = activeChatSlug;
+        const receiverUsername = activeChat?.target_user?.username;
+        return () => {
+            if (slug) {
+                emitTypingStop(slug, receiverUsername);
+            }
+        };
+    }, [activeChatSlug, activeChat?.target_user?.username, emitTypingStop]);
 
     useEffect(() => {
         if (!socket) return;
@@ -134,21 +254,33 @@ export function useChatSocket({
             const rawMsg = data.message;
             const normalizedMessage = normalizeSocketMessage(rawMsg, slug, currentUser);
 
+            if (!normalizedMessage.is_system && normalizedMessage.author?.username) {
+                clearIncomingTypingUser(slug, normalizedMessage.author.username);
+            }
+
             setMessagesMap((prev) => {
                 const currentMsgs = prev[slug] || [];
                 if (currentMsgs.some((m) => m.uuid === normalizedMessage.uuid)) return prev;
                 return { ...prev, [slug]: [...currentMsgs, normalizedMessage] };
             });
 
-            if (
+            const shouldMarkRead =
                 !normalizedMessage.is_system &&
                 activeChatSlug === slug &&
                 !normalizedMessage.isMine &&
-                normalizedMessage.author?.username !== currentUser?.username
-            ) {
+                normalizedMessage.author?.username !== currentUser?.username &&
+                slug !== 'saved' &&
+                !document.hidden;
+
+            if (shouldMarkRead) {
                 chatService.markAsRead(slug);
                 playIncomingMessageSound();
             }
+
+            const countsAsUnread =
+                !normalizedMessage.is_system &&
+                !normalizedMessage.isMine &&
+                (activeChatSlug !== slug || document.hidden);
 
             setChats((prev) => {
                 const exists = prev.some((c) => c.slug === slug);
@@ -159,45 +291,79 @@ export function useChatSocket({
                     return prev;
                 }
                 return prev.map((c) => {
-                    if (c.slug === slug) {
-                        return {
-                            ...c,
-                            last_message: typeof rawMsg.text === 'string' ? null : rawMsg.text,
-                            last_message_files: rawMsg.files || [],
-                            last_message_shareable: rawMsg.shareable || null,
-                            last_message_sender_username: rawMsg.author?.username ?? null,
-                            last_message_author: rawMsg.author ?? null,
-                            last_message_author_type: rawMsg.author_type || 'user',
-                            updated_at: rawMsg.created_at,
-                            unread_count: activeChatSlug === slug ? 0 : (c.unread_count || 0) + 1,
-                            is_last_unread: activeChatSlug !== slug,
-                        };
-                    }
-                    return c;
+                    if (c.slug !== slug) return c;
+                    return {
+                        ...c,
+                        last_message: typeof rawMsg.text === 'string' ? null : rawMsg.text,
+                        last_message_files: rawMsg.files || [],
+                        last_message_shareable: rawMsg.shareable || null,
+                        last_message_sender_username: rawMsg.author?.username ?? null,
+                        last_message_author: rawMsg.author ?? null,
+                        last_message_author_type: rawMsg.author_type || 'user',
+                        updated_at: rawMsg.created_at,
+                        unread_count: shouldMarkRead
+                            ? 0
+                            : countsAsUnread
+                              ? (c.unread_count || 0) + 1
+                              : c.unread_count || 0,
+                        is_last_unread: shouldMarkRead
+                            ? false
+                            : countsAsUnread
+                              ? true
+                              : c.is_last_unread,
+                    };
                 });
             });
         };
 
         const handleTypingStart = (data: TypingSocketPayload) => {
-            if (!data?.chat_slug || data.sender_username === currentUser?.username) return;
+            if (!data?.chat_slug || !data?.sender_username || data.sender_username === currentUser?.username) {
+                return;
+            }
             const slug = data.chat_slug;
-            const senderUsername = data.sender_username || '';
-            setTypingUsers((prev) => ({
+            const senderUsername = data.sender_username;
+            const userInfo: TypingUserInfo = data.user || {
+                username: senderUsername,
+                first_name: senderUsername,
+            };
+
+            const timerKey = `${slug}:${senderUsername}`;
+            const prevTimer = typingExpireTimersRef.current.get(timerKey);
+            if (prevTimer) clearTimeout(prevTimer);
+            const expireTimer = setTimeout(() => {
+                clearIncomingTypingUser(slug, senderUsername);
+            }, TYPING_EXPIRE_MS);
+            typingExpireTimersRef.current.set(timerKey, expireTimer);
+
+            setTypingUsersByChat((prev) => ({
                 ...prev,
-                [slug]: data.user || { username: senderUsername, first_name: senderUsername },
+                [slug]: {
+                    ...(prev[slug] || {}),
+                    [senderUsername]: userInfo,
+                },
             }));
-            setChats((prev) => prev.map((c) => (c.slug === slug ? { ...c, is_typing: true } : c)));
+
+            setChats((prev) =>
+                prev.map((c) => {
+                    if (c.slug !== slug) return c;
+                    const resolvedUser = resolveTypingUserInfo(c, senderUsername, data.user);
+                    const existingTypers = Array.isArray(c.typing_users) ? c.typing_users : [];
+                    const filtered = existingTypers.filter((u) => u.username !== senderUsername);
+                    const nextTypers = [...filtered, resolvedUser];
+                    return {
+                        ...c,
+                        typing_users: nextTypers,
+                        is_typing: true,
+                    };
+                })
+            );
         };
 
         const handleTypingStop = (data: TypingSocketPayload) => {
-            if (!data?.chat_slug || data.sender_username === currentUser?.username) return;
-            const slug = data.chat_slug;
-            setTypingUsers((prev) => {
-                const copy = { ...prev };
-                delete copy[slug];
-                return copy;
-            });
-            setChats((prev) => prev.map((c) => (c.slug === slug ? { ...c, is_typing: false } : c)));
+            if (!data?.chat_slug || !data?.sender_username || data.sender_username === currentUser?.username) {
+                return;
+            }
+            clearIncomingTypingUser(data.chat_slug, data.sender_username);
         };
 
         const handleMessageUpdated = (data: MessageUpdatedSocketPayload) => {
@@ -209,10 +375,12 @@ export function useChatSocket({
                         ? {
                               ...m,
                               ...data.message,
+                              shareable: data.message?.shareable ?? m.shareable,
+                              forwarded_from: data.message?.forwarded_from ?? m.forwarded_from,
                               isMine: m.isMine,
                               can_edit: m.can_edit,
                               can_delete: m.can_delete,
-                              is_edited: true,
+                              is_edited: Boolean(data.message?.is_edited ?? true),
                           }
                         : m
                 ),
@@ -233,7 +401,9 @@ export function useChatSocket({
             setMessagesMap((prev) => ({
                 ...prev,
                 [data.slug!]: (prev[data.slug!] || []).map((m) =>
-                    m.uuid === data.uuid ? { ...m, is_pinned: Boolean(data.is_pinned) } : { ...m, is_pinned: false }
+                    m.uuid === data.uuid
+                        ? { ...m, is_pinned: Boolean(data.is_pinned) }
+                        : { ...m, is_pinned: false }
                 ),
             }));
         };
@@ -295,9 +465,16 @@ export function useChatSocket({
                         ...(incoming.my_custom_role !== undefined
                             ? { my_custom_role: incoming.my_custom_role }
                             : {}),
+                        ...(incoming.my_custom_title !== undefined
+                            ? { my_custom_title: incoming.my_custom_title }
+                            : {}),
+                        ...(incoming.my_restricted_until !== undefined
+                            ? { my_restricted_until: incoming.my_restricted_until }
+                            : {}),
                         ...(incoming.my_permissions !== undefined
                             ? { my_permissions: incoming.my_permissions }
                             : {}),
+                        ...(incoming.access_mode !== undefined ? { access_mode: incoming.access_mode } : {}),
                         ...(incoming.updated_at !== undefined ? { updated_at: incoming.updated_at } : {}),
                     };
                 });
@@ -306,11 +483,15 @@ export function useChatSocket({
             chatService.getChats().onSuccess((r) => {
                 if (!Array.isArray(r?.chats)) return;
                 setChats((prev) => {
-                    const typingBySlug = new Map(prev.map((item) => [item.slug, Boolean(item.is_typing)]));
-                    return r.chats.map((fresh) => ({
-                        ...fresh,
-                        is_typing: typingBySlug.get(fresh.slug) ?? fresh.is_typing,
-                    }));
+                    const prevBySlug = new Map(prev.map((item) => [item.slug, item]));
+                    return r.chats.map((fresh) => {
+                        const existing = prevBySlug.get(fresh.slug);
+                        return {
+                            ...fresh,
+                            is_typing: existing ? Boolean(existing.is_typing) : fresh.is_typing,
+                            typing_users: existing?.typing_users ?? fresh.typing_users,
+                        };
+                    });
                 });
             });
         };
@@ -319,6 +500,13 @@ export function useChatSocket({
             if (!data?.slug) return;
             const slug = data.slug;
 
+            typingExpireTimersRef.current.forEach((timer, key) => {
+                if (key.startsWith(`${slug}:`)) {
+                    clearTimeout(timer);
+                    typingExpireTimersRef.current.delete(key);
+                }
+            });
+
             setChats((prev) => prev.filter((c) => c.slug !== slug));
             setMessagesMap((prev) => {
                 if (!(slug in prev)) return prev;
@@ -326,7 +514,7 @@ export function useChatSocket({
                 delete copy[slug];
                 return copy;
             });
-            setTypingUsers((prev) => {
+            setTypingUsersByChat((prev) => {
                 if (!(slug in prev)) return prev;
                 const copy = { ...prev };
                 delete copy[slug];
@@ -356,32 +544,43 @@ export function useChatSocket({
             socket.off('typing_start', handleTypingStart as (...args: never[]) => void);
             socket.off('typing_stop', handleTypingStop as (...args: never[]) => void);
             socket.off('chat.read', handleChatRead as (...args: never[]) => void);
-            if (typingTimeoutRef.current) {
-                clearTimeout(typingTimeoutRef.current);
-            }
         };
-    }, [socket, activeChatSlug, currentUser, setChats, setMessagesMap]);
+    }, [socket, activeChatSlug, currentUser, setChats, setMessagesMap, clearIncomingTypingUser]);
 
     const handleTyping = useCallback(() => {
         if (!socket || !activeChatSlug || !canWrite) return;
         const receiverUsername = activeChat?.target_user?.username;
-        console.log(receiverUsername);
-        
-        socket.emit('typing_start', {
-            chat_slug: activeChatSlug,
-            receiver_username: receiverUsername,
-        });
-        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-        typingTimeoutRef.current = setTimeout(() => {
-            socket.emit('typing_stop', {
+        const now = Date.now();
+
+        if (!isCurrentlyTypingRef.current || now - lastTypingEmitRef.current >= TYPING_THROTTLE_MS) {
+            socket.emit('typing_start', {
                 chat_slug: activeChatSlug,
                 receiver_username: receiverUsername,
             });
-        }, 2500);
-    }, [socket, activeChatSlug, activeChat, canWrite]);
+            isCurrentlyTypingRef.current = true;
+            lastTypingEmitRef.current = now;
+        }
+
+        if (typingStopTimeoutRef.current) clearTimeout(typingStopTimeoutRef.current);
+        typingStopTimeoutRef.current = setTimeout(() => {
+            emitTypingStop(activeChatSlug, receiverUsername);
+        }, TYPING_STOP_DELAY_MS);
+    }, [socket, activeChatSlug, activeChat?.target_user?.username, canWrite, emitTypingStop]);
+
+    const typingUsers = useMemo<Record<string, TypingUserInfo>>(() => {
+        const summary: Record<string, TypingUserInfo> = {};
+        Object.entries(typingUsersByChat).forEach(([slug, usersMap]) => {
+            const firstUser = Object.values(usersMap)[0];
+            if (firstUser) {
+                summary[slug] = firstUser;
+            }
+        });
+        return summary;
+    }, [typingUsersByChat]);
 
     return {
         typingUsers,
+        typingUsersByChat,
         handleTyping,
     };
 }

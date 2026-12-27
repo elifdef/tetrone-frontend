@@ -29,7 +29,7 @@ export type AvatarUserInput = AvatarEntityInput;
  * Шляхи до дефолтних аватарів (можна змінити назви файлів тут)
  */
 export const DEFAULT_AVATARS = {
-    user: '/default.jpg',
+    user: '/default-user.jpg',
     userDeleted: '/deleted.jpg',
     userBanned: '/blocked.jpg',
     space: '/default-space.jpeg',

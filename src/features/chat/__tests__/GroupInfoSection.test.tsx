@@ -1,11 +1,22 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import GroupInfoSection from '../components/modals/info/GroupInfoSection';
-import userService from '@/services/user.service';
-import type { ChatData } from '@/types/chat';
-import type { UserData } from '@/types/user';
-import type { ApiRequestHandle } from '@/types/api';
+import GroupInfoSection from '../modals/info/GroupInfoSection';
+import { getPlainText } from '../utils/messageParser';
+import type {
+    ChatCustomRoleData,
+    ChatData,
+    ChatPermissionsData,
+} from '@/types/chat';
+import type { TipTapDoc, UserData, UsersListResponse } from '@/types/user';
+
+const searchUsersMock = vi.fn();
+
+vi.mock('@/services/user.service', () => ({
+    default: {
+        searchUsers: (query: string) => searchUsersMock(query),
+    },
+}));
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -13,26 +24,74 @@ vi.mock('react-i18next', () => ({
     }),
 }));
 
-vi.mock('@components/editor/SmartEditor', () => ({
-    default: () => <div data-testid="smart-editor" />,
-}));
-
 vi.mock('@common/RichText', () => ({
-    default: () => <span data-testid="rich-text" />,
+    default: ({ text }: { text?: TipTapDoc | string | null }) => (
+        <span>{getPlainText(text)}</span>
+    ),
 }));
 
-vi.mock('@/services/user.service', () => ({
-    default: {
-        searchUsers: vi.fn(),
-    },
+vi.mock('@ui/Avatar', () => ({
+    default: () => <div data-testid="avatar" />,
 }));
 
-const createUser = (overrides: Partial<UserData> & { username: string }): UserData => ({
-    aliases: null,
-    first_name: 'Test',
-    last_name: 'User',
+vi.mock('@ui/Icons', () => ({
+    CloseIcon: () => <span>x</span>,
+    GroupIcon: () => <span>G</span>,
+}));
+
+vi.mock('@features/sharing/hooks/useShareEntity', () => ({
+    useShareEntity: () => ({
+        openShareModal: vi.fn(),
+        shareModals: null,
+    }),
+}));
+
+vi.mock('@features/sharing/components/ShareTriggerButton', () => ({
+    default: () => <button type="button">share</button>,
+}));
+
+vi.mock('@features/sharing/components/cards', () => ({
+    SharedChatCard: () => <div />,
+}));
+
+const makeDoc = (text: string): TipTapDoc => ({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] }],
+});
+
+const makePermissions = (
+    overrides: Partial<ChatPermissionsData> = {}
+): ChatPermissionsData => ({
+    send_messages: true,
+    send_photos: true,
+    send_videos: true,
+    send_documents: true,
+    send_stickers: true,
+    send_links: true,
+    send_share_users: true,
+    send_share_posts: true,
+    send_share_comments: true,
+    send_share_spaces: true,
+    send_share_sticker_packs: true,
+    send_share_chats: true,
+    add_members: true,
+    pin_messages: false,
+    edit_own_tags: false,
+    change_info: false,
+    delete_messages: false,
+    restrict_members: false,
+    kick_members: false,
+    ban_members: false,
+    manage_roles: false,
+    ...overrides,
+});
+
+const makeUser = (username: string, overrides: Partial<UserData> = {}): UserData => ({
+    username,
+    first_name: username,
+    last_name: '',
     avatar: null,
-    gender: 1,
+    gender: null,
     is_setup_complete: true,
     is_banned: false,
     is_deleted: false,
@@ -42,37 +101,39 @@ const createUser = (overrides: Partial<UserData> & { username: string }): UserDa
     ...overrides,
 });
 
-const shareMocks = vi.hoisted(() => ({
-    openShareModal: vi.fn(),
-}));
+const makeRole = (
+    id: number,
+    name: string,
+    priority: number,
+    color: string | null = '#10b981'
+): ChatCustomRoleData => ({
+    id,
+    name: makeDoc(name),
+    name_plain: name,
+    color,
+    priority,
+    permissions: makePermissions(),
+    members_count: 1,
+    created_at: null,
+    updated_at: null,
+});
 
-vi.mock('@features/sharing/hooks/useShareEntity', () => ({
-    useShareEntity: () => ({
-        ...shareMocks,
-        shareModals: <div data-testid="share-modals" />,
-    }),
-}));
-
-const ownerUser = createUser({ username: 'owner_user', first_name: 'Олег', last_name: 'Адмін' });
-const friendOne = createUser({ username: 'friend_one', first_name: 'Іван', last_name: 'Друг' });
-const strangerTwo = createUser({ username: 'stranger_two', first_name: 'Марія', last_name: 'Нова' });
-
-const baseGroupChat: ChatData = {
-    slug: 'group-slug-1',
+const makeChat = (overrides: Partial<ChatData> = {}): ChatData => ({
+    slug: 'grp',
     is_saved: false,
     is_group: true,
     is_pinned: false,
     is_typing: false,
     typing_users: [],
     muted_until: null,
-    initiator_username: 'owner_user',
+    initiator_username: 'owner',
     target_user: null,
-    title: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Тест бесіда' }] }] },
+    title: makeDoc('Team'),
     description: null,
     avatar: null,
-    participants_count: 1,
-    owner_username: 'owner_user',
-    participants: [{ user: ownerUser, role: 'owner' }],
+    participants_count: 0,
+    owner_username: 'owner',
+    participants: [],
     last_message: null,
     last_message_files: [],
     last_message_shareable: null,
@@ -83,174 +144,165 @@ const baseGroupChat: ChatData = {
     is_last_unread: false,
     unread_count: 0,
     can_send_message: true,
-    created_at: '2026-11-23T10:00:00Z',
-    updated_at: '2026-11-23T10:00:00Z',
-};
+    created_at: null,
+    updated_at: null,
+    roles: [],
+    ...overrides,
+});
+
+function mockChain(response: UsersListResponse | null, shouldFail = false) {
+    const chain = {
+        onSuccess(cb: (res: UsersListResponse) => void) {
+            if (!shouldFail && response) {
+                cb(response);
+            }
+            return chain;
+        },
+        onError(cb: () => void) {
+            if (shouldFail) {
+                cb();
+            }
+            return chain;
+        },
+        onFinally(cb: () => void) {
+            cb();
+            return chain;
+        },
+    };
+    return chain;
+}
 
 describe('GroupInfoSection', () => {
     beforeEach(() => {
-        vi.clearAllMocks();
+        vi.useFakeTimers();
+        searchUsersMock.mockReset();
     });
 
-    it('відображає друга без поля id та дозволяє запросити його в бесіду за username', () => {
-        const onInviteMember = vi.fn();
-
-        render(
-            <MemoryRouter>
-                <GroupInfoSection
-                    chat={baseGroupChat}
-                    currentUser={ownerUser}
-                    friendsList={[friendOne]}
-                    onInviteMember={onInviteMember}
-                />
-            </MemoryRouter>
-        );
-
-        const select = screen.getByLabelText('chat.modals.select_friend') as HTMLSelectElement;
-        expect(select).toBeInTheDocument();
-        expect(screen.getByText(/Іван Друг \(@friend_one\)/)).toBeInTheDocument();
-
-        fireEvent.change(select, { target: { value: 'friend_one' } });
-        fireEvent.click(screen.getByText('chat.info_modal.invite'));
-
-        expect(onInviteMember).toHaveBeenCalledTimes(1);
-        expect(onInviteMember).toHaveBeenCalledWith('friend_one', friendOne);
+    afterEach(() => {
+        vi.useRealTimers();
     });
 
-    it('виключає друга зі списку доступних до запрошення, якщо він уже є учасником бесіди', () => {
-        const chatWithFriend: ChatData = {
-            ...baseGroupChat,
-            participants_count: 2,
+    it('sorts participants by system role then custom role priority and renders all 3 layers', () => {
+        const highRole = makeRole(1, 'Veteran', 500, '#dc2626');
+        const lowRole = makeRole(2, 'Newbie', 10, '#2563eb');
+        const chat = makeChat({
+            owner_username: 'z_owner',
+            roles: [highRole, lowRole],
+            participants_count: 5,
             participants: [
-                { user: ownerUser, role: 'owner' },
-                { user: friendOne, role: 'member' },
+                { user: makeUser('plain_b'), role: 'member' },
+                { user: makeUser('high_member'), role: 'member', custom_role_id: 1, custom_role: highRole, custom_title: 'Helper' },
+                { user: makeUser('mod_user'), role: 'moderator', custom_role_id: 2, custom_role: lowRole, custom_title: 'Guard' },
+                { user: makeUser('admin_user'), role: 'admin' },
+                { user: makeUser('z_owner'), role: 'owner' },
             ],
-        };
-
-        render(
-            <MemoryRouter>
-                <GroupInfoSection
-                    chat={chatWithFriend}
-                    currentUser={ownerUser}
-                    friendsList={[friendOne]}
-                />
-            </MemoryRouter>
-        );
-
-        expect(screen.queryByLabelText('chat.modals.select_friend')).not.toBeInTheDocument();
-    });
-
-    it('дозволяє знайти користувача через пошук і додати його в бесіду', async () => {
-        const onInviteMember = vi.fn();
-        const mockHandle: ApiRequestHandle<{ code: string; users: UserData[] }> = {
-            onSuccess(cb) {
-                cb({ code: 'USERS_RETRIEVED', users: [strangerTwo], status: 200, ok: true });
-                return mockHandle;
-            },
-            onError() {
-                return mockHandle;
-            },
-            onFinally(cb) {
-                cb();
-                return mockHandle;
-            },
-            then: vi.fn(),
-            catch: vi.fn(),
-            finally: vi.fn(),
-            [Symbol.toStringTag]: 'Promise',
-        };
-
-        vi.mocked(userService.searchUsers).mockReturnValue(mockHandle);
-
-        render(
-            <MemoryRouter>
-                <GroupInfoSection
-                    chat={baseGroupChat}
-                    currentUser={ownerUser}
-                    friendsList={[]}
-                    onInviteMember={onInviteMember}
-                />
-            </MemoryRouter>
-        );
-
-        fireEvent.click(screen.getByText('chat.info_modal.add_member'));
-
-        const searchInput = screen.getByPlaceholderText('chat.modals.search_users_placeholder');
-        fireEvent.change(searchInput, { target: { value: 'stranger' } });
-
-        await waitFor(() => {
-            expect(userService.searchUsers).toHaveBeenCalledWith('stranger');
         });
 
-        expect(screen.getByText('@stranger_two')).toBeInTheDocument();
-        fireEvent.click(screen.getByText('chat.info_modal.invite'));
+        render(
+            <MemoryRouter>
+                <GroupInfoSection chat={chat} currentUser={makeUser('plain_b')} />
+            </MemoryRouter>
+        );
 
-        expect(onInviteMember).toHaveBeenCalledWith('stranger_two', strangerTwo);
+        const links = screen.getAllByRole('link').map((el) => el.getAttribute('href'));
+        expect(links).toEqual([
+            '/z_owner',
+            '/admin_user',
+            '/mod_user',
+            '/high_member',
+            '/plain_b',
+        ]);
+
+        expect(screen.getAllByText('chat.roles.moderator').length).toBeGreaterThanOrEqual(1);
+        expect(screen.getByText('Newbie')).toBeInTheDocument();
+        expect(screen.getByText('Guard')).toBeInTheDocument();
+        expect(screen.getByText('Veteran')).toBeInTheDocument();
+        expect(screen.getByText('Helper')).toBeInTheDocument();
     });
 
-    it('ховає керування учасниками для звичайного учасника (member)', () => {
-        const memberChat: ChatData = {
-            ...baseGroupChat,
-            participants_count: 2,
-            participants: [
-                { user: ownerUser, role: 'owner' },
-                { user: friendOne, role: 'member' },
-            ],
-        };
+    it.each([
+        ['manage_roles', { manage_roles: true }],
+        ['restrict_members', { restrict_members: true }],
+        ['kick_members', { kick_members: true }],
+        ['ban_members', { ban_members: true }],
+        ['delete_messages', { delete_messages: true }],
+    ])(
+        'shows settings gear button for member with %s permission',
+        (_label, perms) => {
+            const onOpenSettings = vi.fn();
+            render(
+                <MemoryRouter>
+                    <GroupInfoSection
+                        chat={makeChat({
+                            my_role: 'member',
+                            my_permissions: makePermissions(perms),
+                        })}
+                        currentUser={makeUser('alice')}
+                        onOpenSettings={onOpenSettings}
+                    />
+                </MemoryRouter>
+            );
 
+            const gear = screen.getByRole('button', { name: 'chat.settings.open' });
+            fireEvent.click(gear);
+            expect(onOpenSettings).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it('hides settings gear button for plain member without moderation flags', () => {
         render(
             <MemoryRouter>
                 <GroupInfoSection
-                    chat={memberChat}
-                    currentUser={friendOne}
-                    friendsList={[strangerTwo]}
+                    chat={makeChat({
+                        my_role: 'member',
+                        my_permissions: makePermissions(),
+                    })}
+                    currentUser={makeUser('alice')}
+                    onOpenSettings={vi.fn()}
                 />
             </MemoryRouter>
         );
 
-        expect(screen.queryByText('chat.info_modal.add_member')).not.toBeInTheDocument();
-        expect(screen.queryByText('chat.info_modal.kick')).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: 'chat.settings.open' })
+        ).not.toBeInTheDocument();
     });
 
-    it('shows unified share button for groups including fewer than three participants and triggers openShareModal', () => {
-        const sharedChat: ChatData = {
-            ...baseGroupChat,
-            participants_count: 2,
-        };
+    it('searches remote users and handles both onSuccess and onError', () => {
+        const onInviteMember = vi.fn();
+        searchUsersMock.mockReturnValueOnce(
+            mockChain({ code: 'OK', users: [makeUser('kate')] })
+        );
 
         render(
             <MemoryRouter>
                 <GroupInfoSection
-                    chat={sharedChat}
-                    currentUser={ownerUser}
-                    friendsList={[]}
+                    chat={makeChat({ my_role: 'admin', participants: [] })}
+                    currentUser={makeUser('admin')}
+                    onInviteMember={onInviteMember}
                 />
             </MemoryRouter>
         );
 
-        fireEvent.click(screen.getByRole('button', { name: 'action.share' }));
-        expect(shareMocks.openShareModal).toHaveBeenCalledWith(
-            expect.objectContaining({
-                type: 'chat',
-                id: sharedChat.slug,
-                titlePreview: 'Тест бесіда',
-                wallPreview: expect.anything(),
-            })
-        );
-        expect(screen.getByTestId('share-modals')).toBeInTheDocument();
-    });
+        fireEvent.click(screen.getByRole('button', { name: 'chat.info_modal.add_member' }));
+        const input = screen.getByPlaceholderText('chat.modals.search_users_placeholder');
+        fireEvent.change(input, { target: { value: 'ka' } });
 
-    it('hides share button for saved chat', () => {
-        render(
-            <MemoryRouter>
-                <GroupInfoSection
-                    chat={{ ...baseGroupChat, is_saved: true, participants_count: 3 }}
-                    currentUser={ownerUser}
-                    friendsList={[]}
-                />
-            </MemoryRouter>
-        );
+        act(() => {
+            vi.advanceTimersByTime(300);
+        });
 
-        expect(screen.queryByRole('button', { name: 'action.share' })).not.toBeInTheDocument();
+        expect(searchUsersMock).toHaveBeenCalledWith('ka');
+        expect(screen.getByText('@kate')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'chat.info_modal.invite' }));
+        expect(onInviteMember).toHaveBeenCalledWith('kate', expect.objectContaining({ username: 'kate' }));
+
+        searchUsersMock.mockReturnValueOnce(mockChain(null, true));
+        fireEvent.change(input, { target: { value: 'zzz' } });
+        act(() => {
+            vi.advanceTimersByTime(300);
+        });
+
+        expect(screen.getByText('chat.modals.no_users_found')).toBeInTheDocument();
     });
 });

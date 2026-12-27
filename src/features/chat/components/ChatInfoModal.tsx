@@ -25,7 +25,7 @@ import type {
     ChatPermissionsOverride,
     ChatRoleValue,
     ChatCustomRoleData,
-    SaveChatCustomRolePayload
+    SaveChatCustomRolePayload,
 } from '@/types/chat';
 import type { TipTapDoc } from '@/types/tiptap';
 import type { UserData } from '@/types/user';
@@ -43,6 +43,7 @@ export interface ChatInfoModalProps {
     chat: ChatData | null;
     messages?: ChatMessageItem[];
     friendsList?: UserData[];
+    allChats?: ChatData[];
     currentUser?: UserData | null;
     bannedMembers?: ChatParticipantData[];
     isLoadingBanned?: boolean;
@@ -70,6 +71,7 @@ export interface ChatInfoModalProps {
     onKickMember?: (username: string) => void;
     onBanMember?: (username: string, reason: string | null) => void;
     onUnbanMember?: (username: string) => void;
+    onDeleteGroup?: () => void;
     onDeleteChat?: () => void;
     onBlockUser?: () => void;
     onOpenSpace?: (username: string) => void;
@@ -92,6 +94,7 @@ export default function ChatInfoModal({
     chat,
     messages = [],
     friendsList = [],
+    allChats = [],
     currentUser: fallbackUser,
     bannedMembers = [],
     isLoadingBanned = false,
@@ -112,6 +115,7 @@ export default function ChatInfoModal({
     onKickMember,
     onBanMember,
     onUnbanMember,
+    onDeleteGroup,
     onDeleteChat,
     onBlockUser,
     onOpenSpace,
@@ -233,11 +237,11 @@ export default function ChatInfoModal({
                         : t('chat.info_modal.chat_info')
                 }
                 sizeClass="modal-lg"
-                bodyClassName="!p-0 flex flex-col max-h-[80vh]"
+                bodyClassName="!p-0 flex flex-col max-h-[82vh]"
             >
                 <div
                     role="tablist"
-                    className="flex flex-wrap items-end gap-[2px] px-[10px] pt-[8px] bg-bg-page border-b border-border shrink-0"
+                    className="flex flex-wrap items-end gap-[2px] px-[12px] pt-[8px] bg-bg-page border-b border-border shrink-0"
                 >
                     {tabs.map((tab) => {
                         const isActive = activeTab === tab.key;
@@ -248,15 +252,21 @@ export default function ChatInfoModal({
                                 role="tab"
                                 aria-selected={isActive}
                                 onClick={() => setActiveTab(tab.key)}
-                                className={`px-[9px] py-[5px] text-[11px] border cursor-pointer outline-none transition-colors whitespace-nowrap flex items-center gap-[4px] ${
+                                className={`px-[10px] py-[6px] text-[11px] border cursor-pointer outline-none transition-colors whitespace-nowrap flex items-center gap-[5px] ${
                                     isActive
-                                        ? 'bg-bg-box border-border border-b-bg-box text-text-main font-bold -mb-[1px]'
+                                        ? 'bg-bg-box border-border border-t-[2px] border-t-theme-link border-b-bg-box text-text-main font-bold -mb-[1px]'
                                         : 'bg-transparent border-transparent border-b-transparent text-theme-link hover:bg-nav-hover'
                                 }`}
                             >
                                 <span>{tab.label}</span>
                                 {tab.count !== null && (
-                                    <span className="text-[10px] font-normal text-text-muted">
+                                    <span
+                                        className={`px-[4px] py-[0px] text-[9px] tabular-nums border ${
+                                            isActive
+                                                ? 'bg-bg-page border-border text-text-main font-bold'
+                                                : 'bg-bg-box/70 border-border/70 text-text-muted font-normal'
+                                        }`}
+                                    >
                                         {tab.count}
                                     </span>
                                 )}
@@ -265,7 +275,7 @@ export default function ChatInfoModal({
                     })}
                 </div>
 
-                <div className="p-[12px] bg-bg-box overflow-y-auto flex-1 min-h-0">
+                <div className="p-[14px] bg-bg-box overflow-y-auto flex-1 min-h-0">
                     {activeTab === 'info' &&
                         (chat.is_saved ? (
                             <div className="flex gap-[14px] max-sm:flex-col">
@@ -288,14 +298,14 @@ export default function ChatInfoModal({
                                     </div>
 
                                     <div className="border border-border bg-bg-box">
-                                        <div className="bg-section-bg text-section-text px-[10px] py-[4px] border-b border-border font-bold text-[11px]">
+                                        <div className="bg-section-bg text-section-text px-[10px] py-[5px] border-b border-border font-bold text-[11px]">
                                             {t('chat.info_modal.summary_header')}
                                         </div>
                                         <div className="divide-y divide-border">
                                             {savedStats.map((stat) => (
                                                 <div
                                                     key={stat.key}
-                                                    className="flex items-center justify-between px-[10px] py-[5px] odd:bg-bg-box even:bg-bg-page text-[11px]"
+                                                    className="flex items-center justify-between px-[10px] py-[6px] odd:bg-bg-box even:bg-bg-page text-[11px]"
                                                 >
                                                     <button
                                                         type="button"
@@ -304,7 +314,7 @@ export default function ChatInfoModal({
                                                     >
                                                         {stat.label}
                                                     </button>
-                                                    <span className="font-bold text-text-main">
+                                                    <span className="font-bold text-text-main tabular-nums">
                                                         {stat.count}
                                                     </span>
                                                 </div>
@@ -318,11 +328,13 @@ export default function ChatInfoModal({
                                 chat={chat}
                                 currentUser={currentUser}
                                 friendsList={friendsList}
+                                allChats={allChats}
                                 onOpenSettings={
                                     hasSettingsAccess
                                         ? () => setIsSettingsOpen(true)
                                         : undefined
                                 }
+                                onDeleteGroup={onDeleteGroup}
                                 onUpdateGroupInfo={onUpdateGroupInfo}
                                 onInviteMember={onInviteMember}
                                 onUpdateMemberRole={onUpdateMemberRole}
@@ -423,6 +435,7 @@ export default function ChatInfoModal({
                     onUpdateRole={onUpdateRole}
                     onDeleteRole={onDeleteRole}
                     onAssignCustomRole={onAssignCustomRole}
+                    onDeleteGroup={onDeleteGroup}
                 />
             )}
 

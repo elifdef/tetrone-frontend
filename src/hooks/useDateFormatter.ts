@@ -9,13 +9,25 @@ export interface DateFormatOptions {
     forceYear?: boolean;
 }
 
-const locales: Record<string, Locale> = {
+const LOCALES: Record<string, Locale> = {
     ua: uk,
     uk: uk,
-    'uk-UA': uk,
     en: enUS,
     us: enUS,
     gb: enUS,
+};
+
+const resolveDateLocale = (rawLanguage: string | undefined): Locale => {
+    if (!rawLanguage) return uk;
+    const normalized = rawLanguage.trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(LOCALES, normalized)) {
+        return LOCALES[normalized];
+    }
+    const base = normalized.split('-')[0] ?? '';
+    if (base && Object.prototype.hasOwnProperty.call(LOCALES, base)) {
+        return LOCALES[base];
+    }
+    return uk;
 };
 
 export const useDateFormatter = () => {
@@ -28,7 +40,11 @@ export const useDateFormatter = () => {
             }
 
             const date = dateString instanceof Date ? dateString : new Date(dateString);
-            const locale = locales[i18n.language] || enUS;
+            if (Number.isNaN(date.getTime())) {
+                return t('profile.not_specified');
+            }
+
+            const locale = resolveDateLocale(i18n.resolvedLanguage || i18n.language);
 
             const config: Required<DateFormatOptions> = {
                 withTime: true,
@@ -54,7 +70,7 @@ export const useDateFormatter = () => {
 
             return `${datePart} ${t('date.at')} ${timeStr}`;
         },
-        [t, i18n.language]
+        [t, i18n.resolvedLanguage, i18n.language]
     );
 
     return formatDate;

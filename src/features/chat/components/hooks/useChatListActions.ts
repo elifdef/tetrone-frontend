@@ -1,4 +1,4 @@
-import { useCallback, type Dispatch, type MouseEvent, type SetStateAction } from 'react';
+import { useCallback, useRef, type Dispatch, type MouseEvent, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SetURLSearchParams } from 'react-router';
 import chatService from '@/services/chat.service';
@@ -7,6 +7,7 @@ import type { ChatData, ChatInitResponse, ChatMessageItem } from '@/types/chat';
 import type { TipTapDoc } from '@/types/user';
 
 const MAX_PINNED_CHATS = 5;
+const SELF_DELETE_SUPPRESS_MS = 15_000;
 
 export interface CreateNewChatParams {
     isGroup?: boolean;
@@ -47,6 +48,18 @@ export function useChatListActions({
     setSearchParams,
 }: UseChatListActionsParams) {
     const { t } = useTranslation();
+    const deletingGroupSlugsRef = useRef<Set<string>>(new Set());
+    const selfDeletedGroupTimestampsRef = useRef(new Map());
+
+    const consumeSelfDeletedGroup = useCallback((slug: string): boolean => {
+        if (deletingGroupSlugsRef.current.has(slug)) {
+            return true;
+        }
+        const ts = selfDeletedGroupTimestampsRef.current.get(slug);
+        if (ts === undefined) return false;
+        selfDeletedGroupTimestampsRef.current.delete(slug);
+        return Date.now() - ts < SELF_DELETE_SUPPRESS_MS;
+    }, []);
 
     const handleSelectChat = useCallback(
         (chatSlug: string | null | undefined) => {
@@ -190,16 +203,80 @@ export function useChatListActions({
         [setMessagesMap, setChats, t]
     );
 
+    const handleDeleteGroup = useCallback(
+        (chatSlug?: string) => {
+            const slugStr = chatSlug || activeChatSlug;
+            if (!slugStr || deletingGroupSlugsRef.current.has(slugStr)) return;
+            deletingGroupSlugsRef.current.add(slugStr);
+            selfDeletedGroupTimestampsRef.current.set(slugStr, Date.now());
+
+            chatService
+                .deleteGroup(slugStr)
+                .onSuccess((res) => {
+                    selfDeletedGroupTimestampsRef.current.set(slugStr, Date.now());
+                    setChats((prev) => prev.filter((c) => c.slug !== slugStr));
+                    setOpenedChatSlugs((prev) => prev.filter((s) => s !== slugStr));
+                    setMessagesMap((prev) => {
+                        if (!(slugStr in prev)) return prev;
+                        const copy = { ...prev };
+                        delete copy[slugStr];
+                        return copy;
+                    });
+                    if (activeChatSlug === slugStr) {
+                        setSelectedMessageUuids([]);
+                        setReplyingTo(null);
+                        setEditingMessage(null);
+                        setSearchParams({});
+                    }
+                    notifySuccess(t(`code.${res?.code || 'GROUP_DELETED'}`));
+                })
+                .onError(() => {
+                    selfDeletedGroupTimestampsRef.current.delete(slugStr);
+                    // Помилку вже показує fetchClient через notifyError
+                })
+                .onFinally(() => {
+                    deletingGroupSlugsRef.current.delete(slugStr);
+                });
+        },
+        [
+            activeChatSlug,
+            setChats,
+            setOpenedChatSlugs,
+            setMessagesMap,
+            setSelectedMessageUuids,
+            setReplyingTo,
+            setEditingMessage,
+            setSearchParams,
+            t,
+        ]
+    );
+
     const handleDeleteChat = useCallback(
         (chatSlug?: string, forBoth = false) => {
             const slugStr = chatSlug || activeChatSlug;
             if (!slugStr) return;
+
+            const targetChat = chats.find((c) => c.slug === slugStr);
+            if (targetChat?.is_group && forBoth) {
+                handleDeleteGroup(slugStr);
+                return;
+            }
+
             chatService
                 .deleteChat(slugStr, forBoth)
                 .onSuccess((res) => {
                     setChats((prev) => prev.filter((c) => c.slug !== slugStr));
                     setOpenedChatSlugs((prev) => prev.filter((s) => s !== slugStr));
+                    setMessagesMap((prev) => {
+                        if (!(slugStr in prev)) return prev;
+                        const copy = { ...prev };
+                        delete copy[slugStr];
+                        return copy;
+                    });
                     if (activeChatSlug === slugStr) {
+                        setSelectedMessageUuids([]);
+                        setReplyingTo(null);
+                        setEditingMessage(null);
                         setSearchParams({});
                     }
                     notifySuccess(t(`code.${res.code}`));
@@ -208,7 +285,19 @@ export function useChatListActions({
                     notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
                 });
         },
-        [activeChatSlug, setChats, setOpenedChatSlugs, setSearchParams, t]
+        [
+            activeChatSlug,
+            chats,
+            handleDeleteGroup,
+            setChats,
+            setOpenedChatSlugs,
+            setMessagesMap,
+            setSelectedMessageUuids,
+            setReplyingTo,
+            setEditingMessage,
+            setSearchParams,
+            t,
+        ]
     );
 
     const handleCreateNewChat = useCallback(
@@ -279,6 +368,8 @@ export function useChatListActions({
         handleMuteChat,
         handleClearChatHistory,
         handleDeleteChat,
+        handleDeleteGroup,
+        consumeSelfDeletedGroup,
         handleCreateNewChat,
         handleBlockUser,
     };

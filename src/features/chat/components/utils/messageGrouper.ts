@@ -53,16 +53,27 @@ export const groupMessagesByDay = (
             groups.push(currentGroup);
         }
 
+        if (msg.is_system) {
+            currentGroup.items.push({
+                ...msg,
+                isForwardBundle: false,
+                bundleUuids: [msg.uuid],
+                isSameAuthor: false,
+            });
+            return;
+        }
+
         const prevItem = currentGroup.items[currentGroup.items.length - 1];
+        const canGroupWithPrev = Boolean(prevItem && !prevItem.is_system);
         const currSenderKey = getSenderKey(msg, currentUser, activeChat);
-        const prevSenderKey = prevItem ? getSenderKey(prevItem, currentUser, activeChat) : null;
+        const prevSenderKey = canGroupWithPrev ? getSenderKey(prevItem, currentUser, activeChat) : null;
         const isForwarded = Boolean(msg.forwarded_from);
 
         if (isForwarded) {
             const prevTime = prevItem?.last_created_at || prevItem?.created_at;
             const timeDiffMs = prevTime ? Math.abs(d.getTime() - new Date(prevTime).getTime()) : Infinity;
 
-            if (prevItem?.isForwardBundle && prevSenderKey === currSenderKey && timeDiffMs <= 5000) {
+            if (canGroupWithPrev && prevItem?.isForwardBundle && prevSenderKey === currSenderKey && timeDiffMs <= 5000) {
                 if (!prevItem.forwardedItems) {
                     prevItem.forwardedItems = [];
                 }
@@ -75,7 +86,7 @@ export const groupMessagesByDay = (
                 return;
             }
 
-            const isSameAuthor = Boolean(prevItem && prevSenderKey === currSenderKey);
+            const isSameAuthor = Boolean(canGroupWithPrev && prevSenderKey === currSenderKey);
             currentGroup.items.push({
                 ...msg,
                 isForwardBundle: true,
@@ -87,7 +98,7 @@ export const groupMessagesByDay = (
             return;
         }
 
-        const isSameAuthor = Boolean(prevItem && prevSenderKey === currSenderKey && !msg.shared_post);
+        const isSameAuthor = Boolean(canGroupWithPrev && prevSenderKey === currSenderKey && !msg.shared_post);
 
         currentGroup.items.push({
             ...msg,

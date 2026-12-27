@@ -3,6 +3,7 @@ import CreateChatModal from './modals/CreateChatModal';
 import type { CreateGroupChatPayload } from './modals/CreateChatModal';
 import JumpToDateModal from './modals/JumpToDateModal';
 import ReportMessageModal from './modals/ReportMessageModal';
+import type { ChatData } from '@/types/chat';
 import type { UserData } from '@/types/user';
 
 export interface ReportModalState {
@@ -13,6 +14,7 @@ export interface ReportModalState {
 export interface ChatModalsProps {
     currentUser: UserData | null | undefined;
     friendsList?: UserData[];
+    allChats?: ChatData[];
     isCreateModalOpen: boolean;
     setIsCreateModalOpen: Dispatch<SetStateAction<boolean>>;
     handleCreateNewChat: (payload: CreateGroupChatPayload) => void;
@@ -29,6 +31,7 @@ export interface ChatModalsProps {
 export default function ChatModals({
     currentUser,
     friendsList = [],
+    allChats = [],
     isCreateModalOpen,
     setIsCreateModalOpen,
     handleCreateNewChat,
@@ -48,6 +51,7 @@ export default function ChatModals({
                 onClose={() => setIsCreateModalOpen(false)}
                 currentUser={currentUser}
                 friendsList={friendsList}
+                allChats={allChats}
                 onCreateNewChat={handleCreateNewChat}
             />
 

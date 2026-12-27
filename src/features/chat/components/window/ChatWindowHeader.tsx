@@ -41,15 +41,24 @@ export default function ChatWindowHeader({
     const formatDate = useDateFormatter();
     const { user: authUser } = useAuth();
     const { openShareModal, shareModals } = useShareEntity();
-    const socket = useSocket() as { onlineUsers?: string[] } | null;
+    const socket = useSocket() as {
+        onlineUsers?: string[];
+        lastSeenMap?: Record<string, string>;
+    } | null;
     const onlineUsers = socket?.onlineUsers ?? [];
+    const lastSeenMap = socket?.lastSeenMap ?? {};
 
     const getLastSeenText = () => {
-        if (!activeChat.target_user?.last_seen) {
+        const targetUsername = activeChat.target_user?.username;
+        const lastSeenValue =
+            (targetUsername ? lastSeenMap[targetUsername] : undefined) ||
+            activeChat.target_user?.last_seen;
+
+        if (!lastSeenValue) {
             return t('chat.offline');
         }
-        const formattedTime = formatDate(activeChat.target_user.last_seen);
-        const genderKey = activeChat.target_user.gender === 2 ? 'chat.was_online_female' : 'chat.was_online_male';
+        const formattedTime = formatDate(lastSeenValue);
+        const genderKey = activeChat.target_user?.gender === 2 ? 'chat.was_online_female' : 'chat.was_online_male';
         return t(genderKey, { time: formattedTime });
     };
 
@@ -59,6 +68,12 @@ export default function ChatWindowHeader({
         activeChat.target_user?.username &&
         onlineUsers.includes(activeChat.target_user.username)
     );
+
+    const groupOnlineCount = activeChat.is_group && Array.isArray(activeChat.participants)
+        ? activeChat.participants.filter(
+              (p) => p.user?.username && onlineUsers.includes(p.user.username)
+          ).length
+        : 0;
 
     return (
         <div
@@ -94,7 +109,8 @@ export default function ChatWindowHeader({
                         </span>
                     ) : activeChat.is_group ? (
                         <span className="text-[10px] text-text-muted">
-                            ({t('chat.participants_count', { count: activeChat.participants_count })})
+                            ({t('chat.participants_count', { count: activeChat.participants_count })}
+                            {groupOnlineCount > 0 ? `, ${t('chat.online_count', { count: groupOnlineCount })}` : ''})
                         </span>
                     ) : isTargetOnline ? (
                         <span className="text-[10px] text-text-muted flex items-center gap-[4px]">
@@ -167,9 +183,24 @@ export default function ChatWindowHeader({
                         <button
                             type="button"
                             onClick={toggleSearch}
-                            className="text-[11px] text-theme-link hover:underline bg-transparent border-none cursor-pointer"
+                            title={t('chat.actions.search_placeholder')}
+                            aria-label={t('chat.actions.search_placeholder')}
+                            className="w-[24px] h-[24px] flex items-center justify-center text-theme-link hover:bg-bg-hover bg-transparent border border-transparent hover:border-border cursor-pointer transition-colors"
                         >
-                            {t('chat.actions.search_placeholder')}
+                            <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                            >
+                                <circle cx="11" cy="11" r="7" />
+                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                            </svg>
                         </button>
                     </>
                 )}

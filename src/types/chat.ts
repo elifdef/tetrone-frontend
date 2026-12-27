@@ -5,6 +5,8 @@ import type { StickerPackItem } from './sticker';
 
 export type ChatRoleValue = 'owner' | 'admin' | 'moderator' | 'member';
 
+export type ChatAccessModeValue = 'open' | 'invite' | 'closed';
+
 export type SharedEntityType =
     | 'post'
     | 'comment'
@@ -71,7 +73,6 @@ export interface ChatCustomRoleData {
     name: TipTapDoc;
     name_plain: string;
     color: string | null;
-    badge: TipTapDoc | null;
     priority: number;
     permissions: ChatPermissionsData;
     members_count: number;
@@ -82,7 +83,6 @@ export interface ChatCustomRoleData {
 export interface SaveChatCustomRolePayload {
     name: TipTapDoc;
     color: string | null;
-    badge: TipTapDoc | null;
     priority: number;
     permissions: Partial<ChatPermissionsData>;
 }
@@ -216,6 +216,7 @@ export interface ChatMessageItem {
     can_pin?: boolean;
     is_system?: boolean;
     system_type?: string | null;
+    author_role?: ChatRoleValue | null;
     author_custom_title?: string | null;
     author_custom_role?: ChatCustomRoleData | null;
     status?: 'sending' | 'sent' | 'read';
@@ -284,6 +285,10 @@ export interface ChatData {
     my_custom_title?: string | null;
     my_restricted_until?: string | null;
     roles?: ChatCustomRoleData[];
+    access_mode?: ChatAccessModeValue | null;
+    can_manage_invites?: boolean;
+    can_change_access_mode?: boolean;
+    can_delete_group?: boolean;
 }
 
 export interface ChatListResponse {
@@ -348,6 +353,11 @@ export interface GroupInfoUpdatedResponse {
     chat: ChatData;
 }
 
+export interface GroupDeletedResponse {
+    code: string;
+    slug: string;
+}
+
 export interface GroupMemberInvitedResponse {
     code: string;
     slug: string;
@@ -386,4 +396,68 @@ export interface BannedMembersResponse {
     code: string;
     slug?: string;
     members: ChatParticipantData[];
+}
+
+export type ChatAuditActionValue =
+    | 'chat_created'
+    | 'chat_deleted'
+    | 'info_updated'
+    | 'avatar_updated'
+    | 'avatar_deleted'
+    | 'access_mode_changed'
+    | 'lock_changed'
+    | 'slow_mode_changed'
+    | 'permissions_updated'
+    | 'role_created'
+    | 'role_updated'
+    | 'role_deleted'
+    | 'member_roles_updated'
+    | 'member_base_role_changed'
+    | 'member_custom_title_updated'
+    | 'member_added'
+    | 'member_joined'
+    | 'member_joined_by_invite'
+    | 'member_left'
+    | 'member_kicked'
+    | 'member_banned'
+    | 'member_unbanned'
+    | 'member_restricted'
+    | 'ownership_transferred'
+    | 'message_pinned'
+    | 'message_unpinned'
+    | 'message_deleted'
+    | 'messages_bulk_deleted'
+    | 'invite_created'
+    | 'invite_revoked'
+    | 'invites_revoked_all';
+
+export interface ChatAuditDeletedMessagePreview {
+    is_expired?: boolean;
+    created_at?: string | null;
+    author?: UserData | null;
+    text?: TipTapDoc | string | null;
+    attachments_count: number;
+}
+
+export interface ChatAuditLogItem {
+    id: number;
+    action: ChatAuditActionValue;
+    actor: UserData | null;
+    target_user: UserData | null;
+    metadata: Record<string, unknown> | null;
+    created_at: string;
+    deleted_message_preview?: ChatAuditDeletedMessagePreview | null;
+}
+
+export interface ChatAuditLogsMeta {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+}
+
+export interface ChatAuditLogsResponse {
+    code: string;
+    logs: ChatAuditLogItem[];
+    meta: ChatAuditLogsMeta;
 }

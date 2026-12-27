@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect, useContext } from 'react';
+import { useState, useCallback, useMemo, useEffect, useContext, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { AuthContext } from '@/context/AuthContext';
@@ -108,17 +108,28 @@ export function useChatPage() {
 
     const drafts = useChatDrafts(activeChatSlug);
 
+    const consumeSelfDeletedGroupRef = useRef<(slug: string) => boolean>(() => false);
+
     const handleChatRemoved = useCallback(
         (slug: string, reason?: string) => {
+            const isSelfDeleted =
+                reason === 'deleted' && consumeSelfDeletedGroupRef.current(slug);
+
             setOpenedChatSlugs((prev) => prev.filter((s) => s !== slug));
             if (activeChatSlug === slug) {
                 setSelectedMessageUuids([]);
                 setEditingMessage(null);
                 setReplyingTo(null);
                 setSearchParams({});
-                notifyError(
-                    t(reason === 'banned' ? 'chat.removed_banned' : 'chat.removed_kicked')
-                );
+                if (!isSelfDeleted) {
+                    const messageKey =
+                        reason === 'banned'
+                            ? 'chat.removed_banned'
+                            : reason === 'deleted'
+                              ? 'chat.removed_deleted'
+                              : 'chat.removed_kicked';
+                    notifyError(t(messageKey));
+                }
             }
         },
         [activeChatSlug, setSearchParams, t]
@@ -135,7 +146,7 @@ export function useChatPage() {
         onChatRemoved: handleChatRemoved,
     });
 
-    const listActions = useChatListActions({
+    const { consumeSelfDeletedGroup, ...listActions } = useChatListActions({
         chats,
         setChats,
         activeChat,
@@ -148,6 +159,10 @@ export function useChatPage() {
         setEditingMessage,
         setSearchParams,
     });
+
+    useEffect(() => {
+        consumeSelfDeletedGroupRef.current = consumeSelfDeletedGroup;
+    }, [consumeSelfDeletedGroup]);
 
     const messageActions = useMessageActions({
         activeChatSlug,
@@ -174,66 +189,79 @@ export function useChatPage() {
     const groupActions = useGroupActions({
         activeChatSlug,
         setChats,
+        currentUsername: currentUser?.username ?? null,
     });
 
     useEffect(() => {
-        if (activeChatSlug) {
-            setSendAsGroup(false);
-            setCurrentPage(1);
-            setHasMoreMessages(false);
-            setOpenedChatSlugs((prev) => (prev.includes(activeChatSlug) ? prev : [...prev, activeChatSlug]));
-            if (socket) {
-                socket.emit('chat:join', { chat_slug: activeChatSlug });
-            }
-            chatService
-                .getMessages(activeChatSlug, 1)
-                .onSuccess((res) => {
-                    if (res?.chat) {
-                        const updatedChat = res.chat;
-                        setChats((prev) =>
-                            prev.some((c) => c.slug === updatedChat.slug)
-                                ? prev.map((c) => (c.slug === updatedChat.slug ? updatedChat : c))
-                                : [updatedChat, ...prev]
-                        );
-                    }
-                    if (Array.isArray(res?.messages)) {
-                        const sorted = [...res.messages].sort(
-                            (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-                        );
-                        setMessagesMap((prev) => ({ ...prev, [activeChatSlug]: sorted }));
-                    }
-                    setHasMoreMessages(Boolean(res?.meta?.has_more));
-                    setCurrentPage(res?.meta?.current_page ?? 1);
-                })
-                .onError((err) => {
-                    notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
-                });
+        if (!activeChatSlug) return undefined;
 
-            if (activeChatSlug !== 'saved') {
-                chatService.markAsRead(activeChatSlug).onSuccess(() => {
-                    setChats((prev) =>
-                        prev.map((c) =>
-                            c.slug === activeChatSlug ? { ...c, unread_count: 0, is_last_unread: false } : c
-                        )
-                    );
-                    setMessagesMap((prev) => ({
-                        ...prev,
-                        [activeChatSlug]: (prev[activeChatSlug] || []).map((m) => ({
-                            ...m,
-                            status: 'read',
-                            read_at: m.read_at || new Date().toISOString(),
-                        })),
-                    }));
-                });
-            }
-
-            return () => {
-                if (socket) {
-                    socket.emit('chat:leave', { chat_slug: activeChatSlug });
-                }
-            };
+        let isCancelled = false;
+        setSendAsGroup(false);
+        setCurrentPage(1);
+        setHasMoreMessages(false);
+        setOpenedChatSlugs((prev) => (prev.includes(activeChatSlug) ? prev : [...prev, activeChatSlug]));
+        if (socket) {
+            socket.emit('chat:join', { chat_slug: activeChatSlug });
         }
-        return undefined;
+
+        chatService
+            .getMessages(activeChatSlug, 1)
+            .onSuccess((res) => {
+                if (isCancelled) return;
+
+                if (res?.chat) {
+                    const updatedChat = res.chat;
+                    setChats((prev) =>
+                        prev.some((c) => c.slug === updatedChat.slug)
+                            ? prev.map((c) => (c.slug === updatedChat.slug ? updatedChat : c))
+                            : [updatedChat, ...prev]
+                    );
+                }
+                if (Array.isArray(res?.messages)) {
+                    const sorted = [...res.messages].sort(
+                        (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+                    );
+                    setMessagesMap((prev) => ({ ...prev, [activeChatSlug]: sorted }));
+                }
+                setHasMoreMessages(Boolean(res?.meta?.has_more));
+                setCurrentPage(res?.meta?.current_page ?? 1);
+
+                if (activeChatSlug !== 'saved' && !document.hidden) {
+                    chatService.markAsRead(activeChatSlug).onSuccess(() => {
+                        if (isCancelled) return;
+                        setChats((prev) =>
+                            prev.map((c) =>
+                                c.slug === activeChatSlug
+                                    ? { ...c, unread_count: 0, is_last_unread: false }
+                                    : c
+                            )
+                        );
+                        setMessagesMap((prev) => ({
+                            ...prev,
+                            [activeChatSlug]: (prev[activeChatSlug] || []).map((m) =>
+                                !m.isMine
+                                    ? {
+                                          ...m,
+                                          status: 'read',
+                                          read_at: m.read_at || new Date().toISOString(),
+                                      }
+                                    : m
+                            ),
+                        }));
+                    });
+                }
+            })
+            .onError((err) => {
+                if (isCancelled) return;
+                notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
+            });
+
+        return () => {
+            isCancelled = true;
+            if (socket) {
+                socket.emit('chat:leave', { chat_slug: activeChatSlug });
+            }
+        };
     }, [activeChatSlug, socket, setChats, t]);
 
     const openedChats = useMemo(

@@ -78,6 +78,7 @@ export default React.memo(function MessageActions({
 
     const canEdit = Boolean(msg.can_edit);
     const canDelete = Boolean(msg.can_delete);
+    const canPin = Boolean(msg.can_pin);
 
     return (
         <div className="flex items-center gap-[6px] opacity-0 group-hover:opacity-100 transition-opacity">
@@ -85,6 +86,7 @@ export default React.memo(function MessageActions({
                 type="button"
                 onClick={() => onToggleImportant(uuids)}
                 title={t('chat.viewer.mark_important')}
+                aria-label={t('chat.viewer.mark_important')}
                 className={`bg-transparent border-none p-0 cursor-pointer flex items-center ${
                     msg.is_important ? 'text-[#e6a100]' : 'text-text-muted hover:text-theme-link'
                 }`}
@@ -95,6 +97,7 @@ export default React.memo(function MessageActions({
                 type="button"
                 onClick={() => setReplyingTo(msg)}
                 title={t('chat.viewer.reply')}
+                aria-label={t('chat.viewer.reply')}
                 className="bg-transparent border-none p-0 text-text-muted hover:text-theme-link cursor-pointer flex items-center"
             >
                 <ReplySvg />
@@ -103,6 +106,7 @@ export default React.memo(function MessageActions({
                 type="button"
                 onClick={() => onForward(uuids)}
                 title={t('chat.viewer.forward')}
+                aria-label={t('chat.viewer.forward')}
                 className="bg-transparent border-none p-0 text-text-muted hover:text-theme-link cursor-pointer flex items-center"
             >
                 <ForwardSvg />
@@ -112,26 +116,31 @@ export default React.memo(function MessageActions({
                     type="button"
                     onClick={() => handleEditClick(msg)}
                     title={t('chat.viewer.edit')}
+                    aria-label={t('chat.viewer.edit')}
                     className="bg-transparent border-none p-0 text-text-muted hover:text-theme-link cursor-pointer flex items-center"
                 >
                     <EditSvg />
                 </button>
             )}
-            <button
-                type="button"
-                onClick={() => togglePin(msg.uuid)}
-                title={t('chat.viewer.pin')}
-                className={`bg-transparent border-none p-0 cursor-pointer flex items-center ${
-                    msg.is_pinned ? 'text-theme-link' : 'text-text-muted hover:text-theme-link'
-                }`}
-            >
-                <PinSvg />
-            </button>
+            {canPin && (
+                <button
+                    type="button"
+                    onClick={() => togglePin(msg.uuid)}
+                    title={msg.is_pinned ? t('chat.unpin_message') : t('chat.viewer.pin')}
+                    aria-label={msg.is_pinned ? t('chat.unpin_message') : t('chat.viewer.pin')}
+                    className={`bg-transparent border-none p-0 cursor-pointer flex items-center ${
+                        msg.is_pinned ? 'text-theme-link' : 'text-text-muted hover:text-theme-link'
+                    }`}
+                >
+                    <PinSvg />
+                </button>
+            )}
             {!msg.isMine && (
                 <button
                     type="button"
                     onClick={() => onReport(msg.uuid)}
                     title={t('chat.viewer.report')}
+                    aria-label={t('chat.viewer.report')}
                     className="bg-transparent border-none p-0 text-text-muted hover:text-theme-error cursor-pointer flex items-center"
                 >
                     <FlagSvg />
@@ -142,6 +151,7 @@ export default React.memo(function MessageActions({
                     type="button"
                     onClick={() => handleDelete(uuids)}
                     title={t('chat.viewer.delete')}
+                    aria-label={t('chat.viewer.delete')}
                     className="bg-transparent border-none p-0 text-text-muted hover:text-theme-error cursor-pointer flex items-center"
                 >
                     <TrashSvg />

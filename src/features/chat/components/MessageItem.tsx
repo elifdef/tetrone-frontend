@@ -7,9 +7,16 @@ import MessageActions from './MessageActions';
 import MessageStatusTicks from './MessageStatusTicks';
 import MessageContent from './message/MessageContent';
 import ForwardedMessageBundle from './message/ForwardedMessageBundle';
-import { parseRichText } from './utils/messageParser';
+import { hasRichContent, parseRichText } from './utils/messageParser';
 import { getUsernameColorStyle } from './utils/usernameColor';
-import type { ChatData, ChatMessageItem, ChatRoleValue } from '@/types/chat';
+import { resolveParticipantCustomRole } from './utils/chatHelpers';
+import type {
+    ChatCustomRoleData,
+    ChatData,
+    ChatMessageItem,
+    ChatParticipantData,
+    ChatRoleValue,
+} from '@/types/chat';
 import type { UserData } from '@/types/user';
 import { isValidHexColor } from '@components/editor/presets';
 
@@ -26,6 +33,7 @@ export interface MessageItemProps {
     handleDelete: (uuids: string[]) => void;
     setReplyingTo: (msg: ChatMessageItem) => void;
     togglePin: (uuid: string) => void;
+    isHighlighted?: boolean;
 }
 
 export type GroupedMessageItem = ChatMessageItem & {
@@ -52,52 +60,143 @@ export default React.memo(function MessageItem({
     handleDelete,
     setReplyingTo,
     togglePin,
+    isHighlighted = false,
 }: MessageItemProps) {
     const { t } = useTranslation();
 
     const isGroupSender = msg.author_type === 'group';
     const isForwarded = Boolean(msg.forwarded_from);
 
-    const sender: Partial<UserData> = isGroupSender
-        ? {
-              username: activeChat?.slug,
-              first_name: '',
-              last_name: '',
-              avatar: activeChat?.avatar ?? null,
-          }
-        : msg.isMine
-          ? (myself || {})
-          : (msg.author || {});
+    const sender = useMemo<Partial<UserData>>(() => {
+        if (isGroupSender) {
+            return {
+                username: activeChat?.slug,
+                first_name: '',
+                last_name: '',
+                avatar: activeChat?.avatar ?? null,
+            };
+        }
+        if (msg.isMine) {
+            return myself ?? {};
+        }
+        return msg.author ?? {};
+    }, [activeChat?.avatar, activeChat?.slug, isGroupSender, msg.author, msg.isMine, myself]);
 
-    const senderName = `${sender?.first_name || ''} ${sender?.last_name || ''}`.trim()
-        || sender?.username
-        || '';
+    const senderName =
+        `${sender.first_name || ''} ${sender.last_name || ''}`.trim() ||
+        sender.username ||
+        '';
 
-    const senderLink = !isGroupSender && sender?.username
-        ? `/${sender.username}`
-        : '#';
+    const senderLink = !isGroupSender && sender.username ? `/${sender.username}` : '#';
 
-    const senderParticipant = useMemo(() => {
-        if (!activeChat?.is_group || isGroupSender || !sender?.username) return null;
-        return (activeChat.participants || []).find(
-            (p) => p.user?.username === sender.username
-        ) ?? null;
-    }, [activeChat?.is_group, activeChat?.participants, isGroupSender, sender?.username]);
+    const senderParticipant = useMemo<ChatParticipantData | null>(() => {
+        if (!activeChat?.is_group || isGroupSender || !sender.username) {
+            return null;
+        }
+        return (
+            (activeChat.participants || []).find(
+                (p) => p.user?.username === sender.username
+            ) ?? null
+        );
+    }, [activeChat?.is_group, activeChat?.participants, isGroupSender, sender.username]);
 
-    const authorCustomTitle = msg.author_custom_title ?? senderParticipant?.custom_title ?? null;
-    const authorCustomRole = msg.author_custom_role ?? senderParticipant?.custom_role ?? null;
-    const authorCustomRoleColor = isValidHexColor(authorCustomRole?.color)
-        ? authorCustomRole.color
+    const showAuthorBadges = Boolean(
+        activeChat?.is_group &&
+            !msg.is_system &&
+            !isGroupSender &&
+            sender.username &&
+            !sender.is_deleted &&
+            !sender.is_banned &&
+            !senderParticipant?.is_banned &&
+            !senderParticipant?.banned_at
+    );
+
+    const resolvedRole = useMemo<ChatRoleValue | null>(() => {
+        if (!showAuthorBadges) return null;
+        if (msg.author_role) return msg.author_role;
+        if (activeChat?.owner_username && sender.username === activeChat.owner_username) {
+            return 'owner';
+        }
+        if (senderParticipant?.role) return senderParticipant.role;
+        if (msg.isMine) return activeChat?.my_role ?? null;
+        return null;
+    }, [
+        activeChat?.my_role,
+        activeChat?.owner_username,
+        msg.author_role,
+        msg.isMine,
+        sender.username,
+        senderParticipant?.role,
+        showAuthorBadges,
+    ]);
+
+    const senderRoleLabel = useMemo<string | null>(() => {
+        if (resolvedRole === 'owner') return t('chat.roles.owner');
+        if (resolvedRole === 'admin') return t('chat.roles.admin');
+        if (resolvedRole === 'moderator') return t('chat.roles.moderator');
+        return null;
+    }, [resolvedRole, t]);
+
+    const authorCustomRole = useMemo<ChatCustomRoleData | null>(() => {
+        if (!showAuthorBadges) return null;
+        if (msg.author_custom_role) return msg.author_custom_role;
+        if (senderParticipant) {
+            return resolveParticipantCustomRole(senderParticipant, activeChat?.roles ?? []);
+        }
+        if (msg.isMine) return activeChat?.my_custom_role ?? null;
+        return null;
+    }, [
+        activeChat?.my_custom_role,
+        activeChat?.roles,
+        msg.author_custom_role,
+        msg.isMine,
+        senderParticipant,
+        showAuthorBadges,
+    ]);
+
+    const authorCustomRoleDoc = useMemo(() => {
+        if (!authorCustomRole) return null;
+        const rawContent = hasRichContent(authorCustomRole.name)
+            ? authorCustomRole.name
+            : authorCustomRole.name_plain;
+        if (!hasRichContent(rawContent)) return null;
+        return parseRichText(rawContent);
+    }, [authorCustomRole]);
+
+    const rawCustomRoleColor = authorCustomRole ? authorCustomRole.color : null;
+    const authorCustomRoleColor = isValidHexColor(rawCustomRoleColor)
+        ? rawCustomRoleColor
         : null;
 
-    const senderRoleLabel = useMemo(() => {
-        if (!activeChat?.is_group || isGroupSender) return null;
-        const role: ChatRoleValue | null = senderParticipant?.role ?? null;
-        if (role === 'owner') return t('chat.roles.owner');
-        if (role === 'admin') return t('chat.roles.admin');
-        if (role === 'moderator') return t('chat.roles.moderator');
-        return null;
-    }, [activeChat?.is_group, isGroupSender, senderParticipant?.role, t]);
+    const authorCustomTitle = useMemo<string | null>(() => {
+        if (!showAuthorBadges) return null;
+        const rawTitle =
+            msg.author_custom_title ??
+            senderParticipant?.custom_title ??
+            (msg.isMine ? (activeChat?.my_custom_title ?? null) : null);
+        if (!rawTitle) return null;
+        const trimmed = rawTitle.trim();
+        return trimmed.length > 0 ? trimmed : null;
+    }, [
+        activeChat?.my_custom_title,
+        msg.author_custom_title,
+        msg.isMine,
+        senderParticipant?.custom_title,
+        showAuthorBadges,
+    ]);
+
+    const systemTextDoc = useMemo(
+        () => (msg.is_system ? parseRichText(msg.text) : null),
+        [msg.is_system, msg.text]
+    );
+
+    const groupTitleDoc = useMemo(() => {
+        if (!isGroupSender) return null;
+        const titleContent = hasRichContent(activeChat?.title)
+            ? activeChat?.title
+            : t('chat.badges.group_author');
+        return parseRichText(titleContent);
+    }, [activeChat?.title, isGroupSender, t]);
 
     const timeString = useMemo(() => {
         if (!msg.created_at) return '';
@@ -117,7 +216,7 @@ export default React.memo(function MessageItem({
             >
                 <div className="max-w-[85%] px-[10px] py-[3px] bg-bg-page border border-border text-[10px] text-text-muted text-center">
                     <RichText
-                        text={parseRichText(msg.text)}
+                        text={systemTextDoc}
                         className="post-text [&_p]:inline [&_p]:m-0"
                         limit={100000}
                     />
@@ -139,7 +238,7 @@ export default React.memo(function MessageItem({
             } ${
                 isSelected
                     ? 'bg-[rgba(91,155,213,0.22)]'
-                    : !msg.isMine && (!msg.read_at && msg.status !== 'read')
+                    : !msg.isMine && !msg.read_at && msg.status !== 'read'
                         ? 'bg-[rgba(91,155,213,0.1)]'
                         : 'hover:bg-bg-hover'
             }`}
@@ -167,8 +266,8 @@ export default React.memo(function MessageItem({
             </div>
 
             <div className="w-[34px] shrink-0">
-                {!msg.isSameAuthor && (
-                    isGroupSender ? (
+                {!msg.isSameAuthor &&
+                    (isGroupSender ? (
                         <Avatar
                             type="conversation"
                             entity={{ avatar: activeChat?.avatar ?? null }}
@@ -182,8 +281,7 @@ export default React.memo(function MessageItem({
                                 className="w-[34px] h-[34px] object-cover border border-border block"
                             />
                         </Link>
-                    )
-                )}
+                    ))}
             </div>
 
             <div className="flex-1 min-w-0 pr-[110px]">
@@ -192,7 +290,7 @@ export default React.memo(function MessageItem({
                         {isGroupSender ? (
                             <span className="text-[11px] font-bold text-theme-link flex items-center gap-[4px]">
                                 <RichText
-                                    text={parseRichText(activeChat?.title || t('chat.badges.group_author'))}
+                                    text={groupTitleDoc}
                                     className="post-text [&_p]:inline [&_p]:m-0"
                                     limit={100000}
                                 />
@@ -205,12 +303,23 @@ export default React.memo(function MessageItem({
                                 <Link
                                     to={senderLink}
                                     className="text-[11px] font-bold hover:underline"
-                                    style={getUsernameColorStyle(sender?.personalization?.username_color)}
+                                    style={getUsernameColorStyle(
+                                        sender.personalization?.username_color
+                                    )}
                                 >
                                     <strong>{senderName}</strong>
                                 </Link>
-                                {authorCustomRole ? (
+                                {senderRoleLabel && (
                                     <span
+                                        data-testid="msg-system-role-badge"
+                                        className="text-[9px] px-[4px] py-[0.5px] bg-bg-page border border-theme-link/40 text-theme-link font-bold"
+                                    >
+                                        {senderRoleLabel}
+                                    </span>
+                                )}
+                                {authorCustomRoleDoc && (
+                                    <span
+                                        data-testid="msg-custom-role-badge"
                                         className="text-[9px] font-normal px-[4px] py-[0.5px] bg-bg-page border border-border text-text-muted inline-flex items-center"
                                         style={
                                             authorCustomRoleColor
@@ -222,18 +331,18 @@ export default React.memo(function MessageItem({
                                         }
                                     >
                                         <RichText
-                                            text={parseRichText(
-                                                authorCustomRole.badge ??
-                                                    authorCustomRole.name ??
-                                                    authorCustomRole.name_plain
-                                            )}
+                                            text={authorCustomRoleDoc}
                                             className="post-text [&_p]:inline [&_p]:m-0"
                                             limit={100000}
                                         />
                                     </span>
-                                ) : (authorCustomTitle || senderRoleLabel) && (
-                                    <span className="text-[9px] font-normal px-[4px] py-[0.5px] bg-bg-page border border-border text-text-muted">
-                                        {authorCustomTitle || senderRoleLabel}
+                                )}
+                                {authorCustomTitle && (
+                                    <span
+                                        data-testid="msg-custom-title-badge"
+                                        className="text-[9px] font-normal px-[4px] py-[0.5px] bg-bg-page border border-border text-text-muted"
+                                    >
+                                        {authorCustomTitle}
                                     </span>
                                 )}
                             </>
@@ -254,10 +363,7 @@ export default React.memo(function MessageItem({
                         handleDelete={handleDelete}
                     />
 
-                    <MessageStatusTicks
-                        msg={msg}
-                        timeString={timeString}
-                    />
+                    <MessageStatusTicks msg={msg} timeString={timeString} />
                 </div>
 
                 {isForwarded ? (
@@ -275,6 +381,24 @@ export default React.memo(function MessageItem({
                     />
                 )}
             </div>
+            <div
+            id={`msg2-${msg.uuid}`}
+            data-msg-id={msg.uuid}
+            data-search-highlight={isHighlighted ? 'true' : undefined}
+            className={`group relative flex items-start gap-[8px] px-[6px] transition-colors ${
+                msg.isSameAuthor
+                    ? 'same-author pt-[2px] pb-[2px]'
+                    : 'mt-[4px] py-[4px]'
+            } ${
+                isSelected
+                    ? 'bg-[rgba(91,155,213,0.22)]'
+                    : isHighlighted
+                        ? 'bg-[rgba(91,155,213,0.26)] ring-1 ring-inset ring-theme-link'
+                        : !msg.isMine && !msg.read_at && msg.status !== 'read'
+                            ? 'bg-[rgba(91,155,213,0.1)]'
+                            : 'hover:bg-bg-hover'
+            }`}
+        ></div>
         </div>
     );
 });
