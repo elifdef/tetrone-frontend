@@ -270,8 +270,10 @@ export function useMessageActions({
                                           last_message: typeof sentMessage.text === 'string' ? null : sentMessage.text,
                                           last_message_files: sentMessage.files || [],
                                           last_message_shareable: sentMessage.shareable || null,
-                                          last_message_sender_username: currentUser?.username ?? null,
-                                          last_message_author: currentUser,
+                                          last_message_sender_username: sendAsGroup
+                                              ? activeChatSlug
+                                              : (currentUser?.username ?? null),
+                                          last_message_author: sendAsGroup ? null : currentUser,
                                           last_message_author_type: sendAsGroup ? 'group' : 'user',
                                           updated_at: sentMessage.created_at,
                                       }

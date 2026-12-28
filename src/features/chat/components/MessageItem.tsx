@@ -231,6 +231,7 @@ export default React.memo(function MessageItem({
         <div
             id={`msg2-${msg.uuid}`}
             data-msg-id={msg.uuid}
+            data-search-highlight={isHighlighted ? 'true' : undefined}
             className={`group relative flex items-start gap-[8px] px-[6px] transition-colors ${
                 msg.isSameAuthor
                     ? 'same-author pt-[2px] pb-[2px]'
@@ -238,9 +239,11 @@ export default React.memo(function MessageItem({
             } ${
                 isSelected
                     ? 'bg-[rgba(91,155,213,0.22)]'
-                    : !msg.isMine && !msg.read_at && msg.status !== 'read'
-                        ? 'bg-[rgba(91,155,213,0.1)]'
-                        : 'hover:bg-bg-hover'
+                    : isHighlighted
+                        ? 'bg-[rgba(91,155,213,0.26)] ring-1 ring-inset ring-theme-link'
+                        : !msg.isMine && !msg.read_at && msg.status !== 'read'
+                            ? 'bg-[rgba(91,155,213,0.1)]'
+                            : 'hover:bg-bg-hover'
             }`}
         >
             <div className="w-[18px] pt-[3px] flex justify-center shrink-0 select-none">
@@ -381,24 +384,6 @@ export default React.memo(function MessageItem({
                     />
                 )}
             </div>
-            <div
-            id={`msg2-${msg.uuid}`}
-            data-msg-id={msg.uuid}
-            data-search-highlight={isHighlighted ? 'true' : undefined}
-            className={`group relative flex items-start gap-[8px] px-[6px] transition-colors ${
-                msg.isSameAuthor
-                    ? 'same-author pt-[2px] pb-[2px]'
-                    : 'mt-[4px] py-[4px]'
-            } ${
-                isSelected
-                    ? 'bg-[rgba(91,155,213,0.22)]'
-                    : isHighlighted
-                        ? 'bg-[rgba(91,155,213,0.26)] ring-1 ring-inset ring-theme-link'
-                        : !msg.isMine && !msg.read_at && msg.status !== 'read'
-                            ? 'bg-[rgba(91,155,213,0.1)]'
-                            : 'hover:bg-bg-hover'
-            }`}
-        ></div>
-        </div>
+            </div>
     );
 });

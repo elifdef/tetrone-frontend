@@ -108,12 +108,41 @@ export function useChatListActions({
     );
 
     const handleMarkAllAsRead = useCallback(() => {
-        chatService
-            .markAllAsRead()
-            .onSuccess(() => {
-                setChats((prev) => prev.map((c) => ({ ...c, unread_count: 0, is_last_unread: false })));
-            })
-    }, [setChats]);
+        const readAt = new Date().toISOString();
+        chatService.markAllAsRead().onSuccess(() => {
+            setChats((prev) =>
+                prev.map((c) => ({ ...c, unread_count: 0, is_last_unread: false }))
+            );
+            setMessagesMap((prev) => {
+                let anyChanged = false;
+                const next: Record<string, ChatMessageItem[]> = {};
+
+                for (const [slug, list] of Object.entries(prev)) {
+                    let listChanged = false;
+                    const nextList = list.map((m) => {
+                        if (m.isMine || m.is_system || m.read_at || m.status === 'read') {
+                            return m;
+                        }
+                        listChanged = true;
+                        return {
+                            ...m,
+                            status: 'read' as const,
+                            read_at: readAt,
+                        };
+                    });
+
+                    if (listChanged) {
+                        anyChanged = true;
+                        next[slug] = nextList;
+                    } else {
+                        next[slug] = list;
+                    }
+                }
+
+                return anyChanged ? next : prev;
+            });
+        });
+    }, [setChats, setMessagesMap]);
 
     const handleTogglePinChat = useCallback(
         (chatSlug: string) => {
