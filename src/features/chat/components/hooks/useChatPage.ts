@@ -7,6 +7,7 @@ import { ChatContext } from '@/context/ChatContext';
 import chatService from '@/services/chat.service';
 import friendService from '@/services/friend.service';
 import { getPlainText } from '../utils/messageParser';
+import { hydrateCompactMessage, mergeChatHeader } from '../utils/chatHelpers';
 import { notifyError } from '@/components/common/Notify';
 import { useChatDrafts } from './useChatDrafts';
 import { useChatSocket, type ChatSocketLike } from './useChatSocket';
@@ -17,6 +18,11 @@ import type { ChatData, ChatMessageItem, PendingForwardState } from '@/types/cha
 import type { UserData } from '@/types/user';
 
 export type { PendingForwardState };
+
+const compareMessagesChronologically = (a: ChatMessageItem, b: ChatMessageItem): number => {
+    const timeDiff = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+    return timeDiff !== 0 ? timeDiff : a.uuid.localeCompare(b.uuid);
+};
 
 export function useChatPage() {
     const { t } = useTranslation();
@@ -38,6 +44,11 @@ export function useChatPage() {
     const [selectedMessageUuids, setSelectedMessageUuids] = useState<string[]>([]);
     const [friendsList, setFriendsList] = useState<UserData[]>([]);
     const [sendAsGroup, setSendAsGroup] = useState<boolean>(false);
+
+    const activeChatSlugRef = useRef<string | null>(activeChatSlug);
+    useEffect(() => {
+        activeChatSlugRef.current = activeChatSlug;
+    }, [activeChatSlug]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -63,8 +74,10 @@ export function useChatPage() {
     const [pendingForward, setPendingForward] = useState<PendingForwardState | null>(null);
     const [searchQuery, setSearchQuery] = useState<string>('');
     const [currentPage, setCurrentPage] = useState<number>(1);
+    const [isLoadingInitial, setIsLoadingInitial] = useState<boolean>(false);
     const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
     const [hasMoreMessages, setHasMoreMessages] = useState<boolean>(false);
+    const isNearBottomRef = useRef<boolean>(true);
 
     const activeChat = useMemo<ChatData | null>(
         () => chats.find((c) => c.slug === activeChatSlug) || null,
@@ -135,7 +148,7 @@ export function useChatPage() {
         [activeChatSlug, setSearchParams, t]
     );
 
-    const { typingUsers, handleTyping } = useChatSocket({
+    const { typingUsers, handleTyping, markActiveChatRead } = useChatSocket({
         socket,
         activeChatSlug,
         activeChat,
@@ -143,8 +156,20 @@ export function useChatPage() {
         currentUser,
         setChats,
         setMessagesMap,
+        isNearBottomRef,
         onChatRemoved: handleChatRemoved,
     });
+
+    const handleNearBottomChange = useCallback(
+        (nearBottom: boolean) => {
+            const wasNearBottom = isNearBottomRef.current;
+            isNearBottomRef.current = nearBottom;
+            if (nearBottom && !wasNearBottom) {
+                markActiveChatRead();
+            }
+        },
+        [markActiveChatRead]
+    );
 
     const { consumeSelfDeletedGroup, ...listActions } = useChatListActions({
         chats,
@@ -193,9 +218,16 @@ export function useChatPage() {
     });
 
     useEffect(() => {
-        if (!activeChatSlug) return undefined;
+        if (!activeChatSlug) {
+            setIsLoadingInitial(false);
+            setIsLoadingMore(false);
+            return undefined;
+        }
 
         let isCancelled = false;
+        isNearBottomRef.current = true;
+        setIsLoadingInitial(true);
+        setIsLoadingMore(false);
         setSendAsGroup(false);
         setCurrentPage(1);
         setHasMoreMessages(false);
@@ -208,23 +240,27 @@ export function useChatPage() {
             .getMessages(activeChatSlug, 1)
             .onSuccess((res) => {
                 if (isCancelled) return;
+                const authors = res?.authors ?? {};
 
                 if (res?.chat) {
-                    const updatedChat = res.chat;
-                    setChats((prev) =>
-                        prev.some((c) => c.slug === updatedChat.slug)
-                            ? prev.map((c) => (c.slug === updatedChat.slug ? updatedChat : c))
-                            : [updatedChat, ...prev]
-                    );
+                    const header = res.chat;
+                    setChats((prev) => {
+                        const existing = prev.find((c) => c.slug === header.slug) ?? null;
+                        const merged = mergeChatHeader(header, authors, existing);
+                        return existing
+                            ? prev.map((c) => (c.slug === header.slug ? merged : c))
+                            : [merged, ...prev];
+                    });
                 }
                 if (Array.isArray(res?.messages)) {
-                    const sorted = [...res.messages].sort(
-                        (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-                    );
+                    const sorted = res.messages
+                        .map((msg) => hydrateCompactMessage(msg, authors))
+                        .sort(compareMessagesChronologically);
                     setMessagesMap((prev) => ({ ...prev, [activeChatSlug]: sorted }));
                 }
                 setHasMoreMessages(Boolean(res?.meta?.has_more));
                 setCurrentPage(res?.meta?.current_page ?? 1);
+                setIsLoadingInitial(false);
 
                 if (activeChatSlug !== 'saved' && !document.hidden) {
                     chatService.markAsRead(activeChatSlug).onSuccess(() => {
@@ -239,7 +275,7 @@ export function useChatPage() {
                         setMessagesMap((prev) => ({
                             ...prev,
                             [activeChatSlug]: (prev[activeChatSlug] || []).map((m) =>
-                                !m.isMine
+                                !m.isMine && !m.is_system
                                     ? {
                                           ...m,
                                           status: 'read',
@@ -253,6 +289,7 @@ export function useChatPage() {
             })
             .onError((err) => {
                 if (isCancelled) return;
+                setIsLoadingInitial(false);
                 notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
             });
 
@@ -311,20 +348,36 @@ export function useChatPage() {
 
     const handleLoadMoreMessages = useCallback(() => {
         if (!activeChatSlug || isLoadingMore || !hasMoreMessages) return;
+        const requestedSlug = activeChatSlug;
         const nextPage = currentPage + 1;
         setIsLoadingMore(true);
         chatService
-            .getMessages(activeChatSlug, nextPage)
+            .getMessages(requestedSlug, nextPage)
             .onSuccess((res) => {
+                if (activeChatSlugRef.current !== requestedSlug) return;
+                const authors = res?.authors ?? {};
+                if (res?.chat) {
+                    const header = res.chat;
+                    setChats((prev) => {
+                        const existing = prev.find((c) => c.slug === header.slug) ?? null;
+                        const merged = mergeChatHeader(header, authors, existing);
+                        return existing
+                            ? prev.map((c) => (c.slug === header.slug ? merged : c))
+                            : [merged, ...prev];
+                    });
+                }
                 if (Array.isArray(res?.messages) && res.messages.length > 0) {
+                    const hydrated = res.messages.map((msg) =>
+                        hydrateCompactMessage(msg, authors)
+                    );
                     setMessagesMap((prev) => {
-                        const existing = prev[activeChatSlug] || [];
+                        const existing = prev[requestedSlug] || [];
                         const existingIds = new Set(existing.map((m) => m.uuid));
-                        const older = res.messages.filter((m) => !existingIds.has(m.uuid));
+                        const older = hydrated.filter((m) => !existingIds.has(m.uuid));
                         const merged = [...older, ...existing].sort(
-                            (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+                            compareMessagesChronologically
                         );
-                        return { ...prev, [activeChatSlug]: merged };
+                        return { ...prev, [requestedSlug]: merged };
                     });
                 }
                 setCurrentPage(res?.meta?.current_page ?? nextPage);
@@ -332,9 +385,10 @@ export function useChatPage() {
                 setIsLoadingMore(false);
             })
             .onError(() => {
+                if (activeChatSlugRef.current !== requestedSlug) return;
                 setIsLoadingMore(false);
             });
-    }, [activeChatSlug, isLoadingMore, hasMoreMessages, currentPage]);
+    }, [activeChatSlug, isLoadingMore, hasMoreMessages, currentPage, setChats]);
 
     const handleStartForward = useCallback(
         (uuids: string[]) => {
@@ -374,9 +428,11 @@ export function useChatPage() {
         isTyping: Boolean(activeTypingUser),
         typingUser: activeTypingUser,
         onTyping: handleTyping,
+        isLoadingInitial,
         isLoadingMore,
         hasMoreMessages,
         onLoadMore: handleLoadMoreMessages,
+        onNearBottomChange: handleNearBottomChange,
         canWrite,
         cantWriteReason,
         ...drafts,

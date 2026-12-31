@@ -74,7 +74,7 @@ export default function ChatWindowHeader({
               (p) => p.user?.username && onlineUsers.includes(p.user.username)
           ).length
         : 0;
-
+        
     return (
         <div
             onClick={onOpenInfo}

@@ -4,11 +4,16 @@ import type {
     ChatCustomRoleData,
     ChatData,
     ChatGroupPermissionKey,
+    ChatHeaderData,
+    ChatMessageItem,
     ChatModerationPermissionKey,
     ChatParticipantData,
     ChatPermissionKey,
     ChatPermissionsData,
     ChatRoleValue,
+    ChatUserSummaryData,
+    ForwardedMessageData,
+    MessageReplyData,
     TypingUserInfo,
 } from '@/types/chat';
 import type { UserData } from '@/types/user';
@@ -342,6 +347,196 @@ export const getChatPlainShortTitle = (chat: ChatData | null | undefined, t: TFu
     if (chat.is_group) return getPlainText(chat.title);
     if (chat.target_user?.is_deleted) return t('chat.deleted_user');
     return chat.target_user?.first_name || chat.target_user?.username || '';
+};
+
+export type RawCompactMessage = Omit<ChatMessageItem, 'text'> & {
+    text?: ChatMessageItem['text'];
+};
+
+export const hydrateUserSummary = (
+    summary: ChatUserSummaryData,
+    existing?: UserData | null
+): UserData => {
+    const nextPersonalization = {
+        ...(existing?.personalization ?? {}),
+        username_color: summary.username_color ?? null,
+    };
+
+    return {
+        ...(existing ?? {}),
+        username: summary.username,
+        first_name: summary.first_name ?? null,
+        last_name: summary.last_name ?? null,
+        avatar: summary.avatar ?? null,
+        ...(summary.gender !== undefined ? { gender: summary.gender } : {}),
+        ...(summary.last_seen !== undefined ? { last_seen: summary.last_seen } : {}),
+        is_banned: Boolean(summary.is_banned),
+        is_deleted: Boolean(summary.is_deleted),
+        is_private: Boolean(summary.is_private),
+        is_verified: Boolean(summary.is_verified),
+        verification_badge: summary.is_verified ? (summary.verification_badge ?? null) : null,
+        personalization: nextPersonalization,
+    } as UserData;
+};
+
+const hydrateReplyTo = (
+    reply: MessageReplyData | null | undefined,
+    authors: Record<string, ChatUserSummaryData>
+): MessageReplyData | null => {
+    if (!reply) return null;
+    const summary = reply.author_username ? authors[reply.author_username] : undefined;
+    return {
+        ...reply,
+        text: reply.text ?? null,
+        author: reply.author ?? (summary ? hydrateUserSummary(summary) : null),
+        reply_to: hydrateReplyTo(reply.reply_to, authors),
+    };
+};
+
+const hydrateForwardedFrom = (
+    forwarded: ForwardedMessageData | null | undefined,
+    authors: Record<string, ChatUserSummaryData>
+): ForwardedMessageData | null => {
+    if (!forwarded) return null;
+    const summary = forwarded.author_username ? authors[forwarded.author_username] : undefined;
+    return {
+        ...forwarded,
+        author: forwarded.author ?? (summary ? hydrateUserSummary(summary) : null),
+        forwarded_from: hydrateForwardedFrom(forwarded.forwarded_from, authors),
+    };
+};
+
+export const hydrateCompactMessage = (
+    raw: RawCompactMessage,
+    authors: Record<string, ChatUserSummaryData>
+): ChatMessageItem => {
+    const isMine = Boolean(raw.isMine ?? raw.is_mine);
+    const summary =
+        raw.author_type !== 'group' && raw.author_username
+            ? authors[raw.author_username]
+            : undefined;
+
+    return {
+        ...raw,
+        isMine,
+        is_mine: isMine,
+        author: raw.author ?? (summary ? hydrateUserSummary(summary) : null),
+        text: raw.text ?? null,
+        files: raw.files ?? [],
+        shareable: raw.shareable ?? null,
+        read_at: raw.read_at ?? null,
+        reply_to: hydrateReplyTo(raw.reply_to, authors),
+        forwarded_from: hydrateForwardedFrom(raw.forwarded_from, authors),
+        is_edited: Boolean(raw.is_edited),
+        is_pinned: Boolean(raw.is_pinned),
+        is_important: Boolean(raw.is_important),
+        is_system: Boolean(raw.is_system),
+        system_type: raw.system_type ?? null,
+        has_forward: Boolean(raw.has_forward || raw.forwarded_from),
+        can_edit: Boolean(raw.can_edit),
+        can_delete: Boolean(raw.can_delete),
+        author_custom_title: raw.author_custom_title ?? null,
+        author_custom_role: raw.author_custom_role ?? null,
+    };
+};
+
+export const mergeChatHeader = (
+    header: ChatHeaderData,
+    authors: Record<string, ChatUserSummaryData>,
+    existing: ChatData | null = null
+): ChatData => {
+    const isSaved = header.type === 'saved';
+    const isGroup = header.type === 'group';
+    const peerSummary =
+        !isGroup && header.peer_username ? authors[header.peer_username] : undefined;
+    const nextTargetUser = isGroup
+        ? null
+        : peerSummary
+          ? hydrateUserSummary(peerSummary, existing?.target_user)
+          : (existing?.target_user ?? null);
+
+    // Якщо ChatRepository::findForMessagesBySlug не рахує unread_count,
+    // ChatHeaderData опускає поле — зберігаємо попереднє значення до успішного markAsRead.
+    const unreadCount =
+        header.unread_count !== undefined ? header.unread_count : (existing?.unread_count ?? 0);
+
+    return {
+        slug: header.slug,
+        is_saved: isSaved,
+        is_group: isGroup,
+        is_pinned: header.is_pinned,
+        is_typing: existing?.is_typing ?? false,
+        typing_users: existing?.typing_users ?? [],
+        muted_until: header.muted_until ?? null,
+        initiator_username: existing?.initiator_username ?? '',
+        target_user: nextTargetUser,
+        title: isGroup
+            ? header.title !== undefined
+                ? header.title
+                : (existing?.title ?? null)
+            : null,
+        description: isGroup
+            ? header.description !== undefined
+                ? header.description
+                : (existing?.description ?? null)
+            : null,
+        avatar: isGroup
+            ? header.avatar !== undefined
+                ? header.avatar
+                : (existing?.avatar ?? null)
+            : null,
+        participants_count: isGroup
+            ? (header.participants_count ?? existing?.participants_count ?? 0)
+            : (existing?.participants_count ?? 0),
+        owner_username: existing?.owner_username ?? null,
+        participants: existing?.participants ?? [],
+        last_message: existing?.last_message ?? null,
+        last_message_files: existing?.last_message_files ?? [],
+        last_message_shareable: existing?.last_message_shareable ?? null,
+        last_message_is_forward: existing?.last_message_is_forward ?? false,
+        last_message_source_uuid: existing?.last_message_source_uuid ?? null,
+        last_message_reply_to: existing?.last_message_reply_to ?? null,
+        last_message_sender_username: existing?.last_message_sender_username ?? null,
+        last_message_author_type: existing?.last_message_author_type ?? 'user',
+        last_message_author: existing?.last_message_author ?? null,
+        is_last_unread: existing?.is_last_unread ?? unreadCount > 0,
+        unread_count: unreadCount,
+        can_send_message: header.can_send_message,
+        can_pin: header.can_pin,
+        is_blocked: existing?.is_blocked,
+        created_at: existing?.created_at ?? null,
+        updated_at: existing?.updated_at ?? null,
+        ...(isGroup
+            ? {
+                  is_locked: Boolean(header.is_locked),
+                  locked_at: header.locked_at ?? null,
+                  slow_mode_seconds: header.slow_mode_seconds ?? 0,
+                  permissions:
+                      header.permissions !== undefined
+                          ? header.permissions
+                          : (existing?.permissions ?? null),
+                  my_permissions:
+                      header.my_permissions !== undefined
+                          ? header.my_permissions
+                          : (existing?.my_permissions ?? null),
+                  my_role:
+                      header.my_role !== undefined
+                          ? header.my_role
+                          : (existing?.my_role ?? null),
+                  my_custom_role: header.my_custom_role ?? null,
+                  my_custom_title: header.my_custom_title ?? null,
+                  my_restricted_until: header.my_restricted_until ?? null,
+                  roles: existing?.roles ?? [],
+                  access_mode:
+                      header.access_mode !== undefined
+                          ? header.access_mode
+                          : (existing?.access_mode ?? null),
+                  can_manage_invites: Boolean(header.can_manage_invites),
+                  can_change_access_mode: Boolean(header.can_change_access_mode),
+                  can_delete_group: Boolean(header.can_delete_group),
+              }
+            : {}),
+    };
 };
 
 export const getTypingText = (

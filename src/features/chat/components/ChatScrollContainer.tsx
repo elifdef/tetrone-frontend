@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 const BOTTOM_THRESHOLD_PX = 120;
 const EDGE_LOAD_THRESHOLD_PX = 50;
+const AUTO_SCROLL_LOCK_TIMEOUT_MS = 1200;
 
 export interface ChatNewMessagePreview {
     uuid?: string;
@@ -32,6 +33,7 @@ export interface ChatScrollContainerProps {
     hasMoreNewer?: boolean;
     isLoadingNewer?: boolean;
     onLoadNewer?: () => void;
+    firstMessageKey?: string | null;
     latestMessageKey?: string | null;
     latestMessageIsMine?: boolean;
     latestMessagePreview?: ChatNewMessagePreview | null;
@@ -61,6 +63,7 @@ export default function ChatScrollContainer({
     hasMoreNewer = false,
     isLoadingNewer = false,
     onLoadNewer,
+    firstMessageKey = null,
     latestMessageKey = null,
     latestMessageIsMine = false,
     latestMessagePreview = null,
@@ -75,10 +78,13 @@ export default function ChatScrollContainer({
     const pendingPrependRef = useRef<boolean>(false);
     const wasLoadingMoreRef = useRef<boolean>(false);
     const prevChatKeyRef = useRef<string | null>(chatKey);
+    const prevFirstMessageKeyRef = useRef<string | null>(null);
     const prevLatestMessageKeyRef = useRef<string | null>(null);
     const isNearBottomRef = useRef<boolean>(true);
     const isAutoScrollingDownRef = useRef<boolean>(false);
+    const autoScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const lastScrollTopRef = useRef<number>(0);
+    const onNearBottomChangeRef = useRef(onNearBottomChange);
 
     const [uiState, setUiState] = useState<ScrollUiState>({
         chatKey,
@@ -90,18 +96,46 @@ export default function ChatScrollContainer({
     const currentNewCount = uiState.chatKey === chatKey ? uiState.newCount : 0;
 
     useEffect(() => {
+        onNearBottomChangeRef.current = onNearBottomChange;
+    }, [onNearBottomChange]);
+
+    const clearAutoScrollLock = useCallback(() => {
+        isAutoScrollingDownRef.current = false;
+        if (autoScrollTimerRef.current) {
+            clearTimeout(autoScrollTimerRef.current);
+            autoScrollTimerRef.current = null;
+        }
+    }, []);
+
+    const startAutoScrollLock = useCallback(() => {
+        clearAutoScrollLock();
+        isAutoScrollingDownRef.current = true;
+        autoScrollTimerRef.current = setTimeout(() => {
+            isAutoScrollingDownRef.current = false;
+            autoScrollTimerRef.current = null;
+        }, AUTO_SCROLL_LOCK_TIMEOUT_MS);
+    }, [clearAutoScrollLock]);
+
+    useEffect(() => {
+        return () => {
+            clearAutoScrollLock();
+        };
+    }, [clearAutoScrollLock]);
+
+    useEffect(() => {
         if (prevChatKeyRef.current !== chatKey) {
             prevChatKeyRef.current = chatKey;
             prevMessagesLength.current = 0;
             prevScrollHeight.current = 0;
             pendingPrependRef.current = false;
             wasLoadingMoreRef.current = false;
+            prevFirstMessageKeyRef.current = null;
             prevLatestMessageKeyRef.current = null;
             isNearBottomRef.current = true;
-            isAutoScrollingDownRef.current = false;
             lastScrollTopRef.current = 0;
+            clearAutoScrollLock();
         }
-    }, [chatKey]);
+    }, [chatKey, clearAutoScrollLock]);
 
     useEffect(() => {
         if (isLoadingMore && scrollRef.current) {
@@ -127,18 +161,26 @@ export default function ChatScrollContainer({
         if (!el) return;
 
         const prevLen = prevMessagesLength.current;
+        const prevFirstKey = prevFirstMessageKeyRef.current;
         const prevKey = prevLatestMessageKeyRef.current;
         const hasLengthIncrease = messagesLength > prevLen;
-        const hasKeyChange = Boolean(
-            messagesLength >= prevLen &&
-                latestMessageKey &&
-                prevKey &&
-                latestMessageKey !== prevKey
+        const hasFirstKeyChange = Boolean(
+            firstMessageKey && prevFirstKey && firstMessageKey !== prevFirstKey
+        );
+        const hasLatestKeyChange = Boolean(
+            latestMessageKey && prevKey && latestMessageKey !== prevKey
         );
         const isInitialPopulation = prevLen === 0 && messagesLength > 0;
-        const isPrepend = pendingPrependRef.current && prevScrollHeight.current > 0;
+        const isPrependPending = pendingPrependRef.current && prevScrollHeight.current > 0;
+        const isPrepend =
+            isPrependPending &&
+            hasLengthIncrease &&
+            (firstMessageKey !== null ? hasFirstKeyChange : !hasLatestKeyChange);
+        const isNewMessageEvent =
+            (hasLengthIncrease && !isPrepend) ||
+            (hasLatestKeyChange && messagesLength >= prevLen);
 
-        if (isPrepend && hasLengthIncrease) {
+        if (isPrepend) {
             el.scrollTop = el.scrollHeight - prevScrollHeight.current;
             prevScrollHeight.current = 0;
             pendingPrependRef.current = false;
@@ -147,29 +189,47 @@ export default function ChatScrollContainer({
             const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
             const nearBottom = distanceFromBottom <= BOTTOM_THRESHOLD_PX;
             isNearBottomRef.current = nearBottom;
-            onNearBottomChange?.(nearBottom);
+            onNearBottomChangeRef.current?.(nearBottom);
+
+            const concurrentNewCount =
+                !disableAutoScroll &&
+                !isLoadingInitial &&
+                hasLatestKeyChange &&
+                !latestMessageIsMine &&
+                (!nearBottom || hasMoreNewer)
+                    ? 1
+                    : 0;
+
             setUiState((prev) => ({
                 chatKey,
                 isScrolledUp: !nearBottom,
-                newCount: prev.chatKey === chatKey ? prev.newCount : 0,
+                newCount: (prev.chatKey === chatKey ? prev.newCount : 0) + concurrentNewCount,
             }));
         } else if (isInitialPopulation) {
             if (!disableAutoScroll) {
+                clearAutoScrollLock();
                 el.scrollTop = el.scrollHeight;
                 lastScrollTopRef.current = el.scrollTop;
                 isNearBottomRef.current = true;
-                isAutoScrollingDownRef.current = false;
-                onNearBottomChange?.(true);
+                onNearBottomChangeRef.current?.(true);
                 setUiState({ chatKey, isScrolledUp: false, newCount: 0 });
             }
-        } else if (hasLengthIncrease || hasKeyChange) {
+        } else if (isNewMessageEvent) {
             if (!disableAutoScroll && !isLoadingInitial) {
-                if (latestMessageIsMine || (isNearBottomRef.current && !hasMoreNewer)) {
+                const shouldScrollToBottom =
+                    latestMessageIsMine || (isNearBottomRef.current && !hasMoreNewer);
+
+                if (shouldScrollToBottom) {
                     const distanceNow = el.scrollHeight - el.scrollTop - el.clientHeight;
-                    isAutoScrollingDownRef.current = distanceNow > BOTTOM_THRESHOLD_PX;
+                    lastScrollTopRef.current = el.scrollTop;
+                    if (distanceNow > BOTTOM_THRESHOLD_PX) {
+                        startAutoScrollLock();
+                    } else {
+                        clearAutoScrollLock();
+                    }
                     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
                     isNearBottomRef.current = true;
-                    onNearBottomChange?.(true);
+                    onNearBottomChangeRef.current?.(true);
                     setUiState({ chatKey, isScrolledUp: false, newCount: 0 });
                 } else {
                     const addedCount = hasLengthIncrease ? messagesLength - prevLen : 1;
@@ -180,25 +240,32 @@ export default function ChatScrollContainer({
                     }));
                 }
             }
+
+            if (isPrependPending) {
+                prevScrollHeight.current = el.scrollHeight;
+            }
         } else if (messagesLength === 0) {
+            clearAutoScrollLock();
             isNearBottomRef.current = true;
-            isAutoScrollingDownRef.current = false;
             lastScrollTopRef.current = 0;
-            onNearBottomChange?.(true);
+            onNearBottomChangeRef.current?.(true);
             setUiState({ chatKey, isScrolledUp: false, newCount: 0 });
         }
 
         prevMessagesLength.current = messagesLength;
+        prevFirstMessageKeyRef.current = firstMessageKey;
         prevLatestMessageKeyRef.current = latestMessageKey;
     }, [
         messagesLength,
+        firstMessageKey,
         latestMessageKey,
         latestMessageIsMine,
         disableAutoScroll,
         isLoadingInitial,
         hasMoreNewer,
         chatKey,
-        onNearBottomChange,
+        clearAutoScrollLock,
+        startAutoScrollLock,
     ]);
 
     useEffect(() => {
@@ -209,10 +276,10 @@ export default function ChatScrollContainer({
         ).find((node) => node.getAttribute('data-msg-id') === scrollToUuid);
 
         if (target && typeof target.scrollIntoView === 'function') {
-            isAutoScrollingDownRef.current = false;
+            clearAutoScrollLock();
             target.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
-    }, [scrollToUuid, scrollRequestKey, messagesLength]);
+    }, [scrollToUuid, scrollRequestKey, messagesLength, clearAutoScrollLock]);
 
     const handleScroll = useCallback(
         (e: UIEvent<HTMLDivElement>) => {
@@ -224,7 +291,7 @@ export default function ChatScrollContainer({
 
             if (isAutoScrollingDownRef.current) {
                 if (distanceFromBottom <= BOTTOM_THRESHOLD_PX || isScrollingUpManually) {
-                    isAutoScrollingDownRef.current = false;
+                    clearAutoScrollLock();
                 }
             }
 
@@ -257,7 +324,7 @@ export default function ChatScrollContainer({
             const nearBottom = distanceFromBottom <= BOTTOM_THRESHOLD_PX;
             if (isNearBottomRef.current !== nearBottom) {
                 isNearBottomRef.current = nearBottom;
-                onNearBottomChange?.(nearBottom);
+                onNearBottomChangeRef.current?.(nearBottom);
             }
 
             setUiState((prev) => {
@@ -290,15 +357,15 @@ export default function ChatScrollContainer({
             hasMoreNewer,
             isLoadingNewer,
             onLoadNewer,
-            onNearBottomChange,
+            clearAutoScrollLock,
         ]
     );
 
     const handleJumpToBottom = useCallback(() => {
         if (hasMoreNewer && onJumpToBottom) {
-            isAutoScrollingDownRef.current = false;
+            clearAutoScrollLock();
             isNearBottomRef.current = true;
-            onNearBottomChange?.(true);
+            onNearBottomChangeRef.current?.(true);
             setUiState({ chatKey, isScrolledUp: false, newCount: 0 });
             onJumpToBottom();
             return;
@@ -308,12 +375,17 @@ export default function ChatScrollContainer({
         if (!el) return;
 
         const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-        isAutoScrollingDownRef.current = distanceFromBottom > BOTTOM_THRESHOLD_PX;
+        lastScrollTopRef.current = el.scrollTop;
+        if (distanceFromBottom > BOTTOM_THRESHOLD_PX) {
+            startAutoScrollLock();
+        } else {
+            clearAutoScrollLock();
+        }
         isNearBottomRef.current = true;
-        onNearBottomChange?.(true);
+        onNearBottomChangeRef.current?.(true);
         setUiState({ chatKey, isScrolledUp: false, newCount: 0 });
         el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-    }, [chatKey, hasMoreNewer, onJumpToBottom, onNearBottomChange]);
+    }, [chatKey, hasMoreNewer, onJumpToBottom, clearAutoScrollLock, startAutoScrollLock]);
 
     const visibleNewCount =
         isScrolledUp || hasMoreNewer
@@ -331,7 +403,14 @@ export default function ChatScrollContainer({
 
     return (
         <div className="relative flex min-h-0 flex-1 flex-col">
-            <div className={className} ref={scrollRef} onScroll={handleScroll}>
+            <div
+                className={className}
+                ref={scrollRef}
+                onScroll={handleScroll}
+                onWheel={clearAutoScrollLock}
+                onTouchStart={clearAutoScrollLock}
+                onPointerDown={clearAutoScrollLock}
+            >
                 {isLoadingMore && (
                     <div className="tetrone-chat-loader-top">{t('common.loading')}</div>
                 )}

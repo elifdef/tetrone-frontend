@@ -3,6 +3,8 @@ import type { PostEntity } from '@features/post/types/post';
 import type { SpaceData } from './space';
 import type { StickerPackItem } from './sticker';
 
+export type ChatTypeValue = 'private' | 'group' | 'saved';
+
 export type ChatRoleValue = 'owner' | 'admin' | 'moderator' | 'member';
 
 export type ChatAccessModeValue = 'open' | 'invite' | 'closed';
@@ -177,7 +179,8 @@ export interface SharedEntityData {
 export interface ForwardedMessageData {
     uuid: string;
     author_type?: 'user' | 'group';
-    author: UserData | null;
+    author?: UserData | null;
+    author_username?: string | null;
     sender_name: string;
     group_title?: TipTapDoc | string | null;
     group_avatar?: string | null;
@@ -188,7 +191,8 @@ export interface ForwardedMessageData {
 export interface MessageReplyData {
     uuid: string;
     author_type?: 'user' | 'group';
-    author: UserData | null;
+    author?: UserData | null;
+    author_username?: string | null;
     sender_name: string;
     group_title?: TipTapDoc | string | null;
     group_avatar?: string | null;
@@ -207,7 +211,6 @@ export interface ChatMessageItem {
     shareable?: SharedEntityData | null;
     author?: UserData | null;
     author_type?: 'user' | 'group';
-    isMine?: boolean;
     is_edited?: boolean;
     is_pinned?: boolean;
     is_important?: boolean;
@@ -216,6 +219,7 @@ export interface ChatMessageItem {
     can_pin?: boolean;
     is_system?: boolean;
     system_type?: string | null;
+    has_forward?: boolean;
     author_role?: ChatRoleValue | null;
     author_custom_title?: string | null;
     author_custom_role?: ChatCustomRoleData | null;
@@ -229,6 +233,9 @@ export interface ChatMessageItem {
     forwardedItems?: ChatMessageItem[];
     last_created_at?: string;
     isSameAuthor?: boolean;
+    author_username?: string | null;
+    isMine?: boolean;
+    is_mine?: boolean;
 }
 
 export interface PendingForwardState {
@@ -242,6 +249,49 @@ export interface TypingUserInfo {
     first_name?: string | null;
     last_name?: string | null;
     avatar?: string | null;
+}
+
+export interface ChatUserSummaryData {
+    username: string;
+    first_name: string | null;
+    last_name: string | null;
+    avatar: string | null;
+    gender?: number | null;
+    is_banned?: boolean;
+    is_deleted?: boolean;
+    is_private?: boolean;
+    is_verified?: boolean;
+    verification_badge?: UserData['verification_badge'];
+    username_color?: string | null;
+    last_seen?: string | null;
+}
+
+export interface ChatHeaderData {
+    slug: string;
+    type: ChatTypeValue;
+    is_pinned: boolean;
+    can_send_message: boolean;
+    can_pin: boolean;
+    peer_username?: string;
+    muted_until?: string;
+    unread_count?: number;
+    title?: TipTapDoc | null;
+    description?: TipTapDoc | null;
+    avatar?: string | null;
+    participants_count?: number;
+    is_locked?: boolean;
+    locked_at?: string | null;
+    slow_mode_seconds?: number;
+    permissions?: ChatPermissionsData | null;
+    my_permissions?: ChatPermissionsData | null;
+    my_role?: ChatRoleValue | null;
+    my_custom_role?: ChatCustomRoleData | null;
+    my_custom_title?: string | null;
+    my_restricted_until?: string | null;
+    access_mode?: ChatAccessModeValue | null;
+    can_manage_invites?: boolean;
+    can_change_access_mode?: boolean;
+    can_delete_group?: boolean;
 }
 
 export interface ChatData {
@@ -272,6 +322,7 @@ export interface ChatData {
     is_last_unread: boolean;
     unread_count: number;
     can_send_message: boolean;
+    can_pin?: boolean;
     is_blocked?: boolean;
     created_at: string | null;
     updated_at: string | null;
@@ -305,8 +356,9 @@ export interface ChatInitResponse {
 export interface ChatMessagesResponse {
     code: string;
     slug?: string;
-    chat?: ChatData;
+    chat?: ChatHeaderData;
     messages: ChatMessageItem[];
+    authors?: Record<string, ChatUserSummaryData>;
     meta?: {
         current_page: number;
         has_more: boolean;

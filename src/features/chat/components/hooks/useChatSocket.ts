@@ -62,6 +62,7 @@ export interface UseChatSocketParams {
     currentUser: UserData | null;
     setChats: Dispatch<SetStateAction<ChatData[]>>;
     setMessagesMap: Dispatch<SetStateAction<Record<string, ChatMessageItem[]>>>;
+    isNearBottomRef?: { readonly current: boolean };
     onChatRemoved?: (slug: string, reason?: string) => void;
 }
 
@@ -166,6 +167,7 @@ export function useChatSocket({
     currentUser,
     setChats,
     setMessagesMap,
+    isNearBottomRef,
     onChatRemoved,
 }: UseChatSocketParams) {
     const [typingUsersByChat, setTypingUsersByChat] = useState<
@@ -174,14 +176,15 @@ export function useChatSocket({
     const typingStopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const lastTypingEmitRef = useRef<number>(0);
     const isCurrentlyTypingRef = useRef<boolean>(false);
-    const typingExpireTimersRef = useRef(new Map());
-    const unreadIncomingByChatRef = useRef(new Map());
+    const typingExpireTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+    const unreadIncomingByChatRef = useRef(new Map<string, string>());
     const seenMessageUuidsRef = useRef<Set<string>>(new Set());
     const pendingChatsRefreshRef = useRef<boolean>(false);
     const isMountedRef = useRef<boolean>(true);
     const activeChatSlugRef = useRef<string | null>(activeChatSlug);
     const activeChatRef = useRef<ChatData | null>(activeChat);
     const currentUserRef = useRef<UserData | null>(currentUser);
+    const isNearBottomRefProp = useRef(isNearBottomRef);
     const onChatRemovedRef = useRef(onChatRemoved);
 
     useEffect(() => {
@@ -195,6 +198,10 @@ export function useChatSocket({
     useEffect(() => {
         currentUserRef.current = currentUser;
     }, [currentUser]);
+
+    useEffect(() => {
+        isNearBottomRefProp.current = isNearBottomRef;
+    }, [isNearBottomRef]);
 
     useEffect(() => {
         onChatRemovedRef.current = onChatRemoved;
@@ -276,6 +283,25 @@ export function useChatSocket({
         [clearChatUnreadFlags, markIncomingMessagesRead]
     );
 
+    const markActiveChatRead = useCallback(() => {
+        const slug = activeChatSlugRef.current;
+        if (!slug || slug === 'saved' || document.hidden) return;
+        const isAtBottom = isNearBottomRefProp.current
+            ? isNearBottomRefProp.current.current
+            : true;
+        if (!isAtBottom) return;
+
+        const active = activeChatRef.current;
+        const trackedCreatedAt = unreadIncomingByChatRef.current.get(slug);
+        const hasUnreadCount = Boolean(
+            active && active.slug === slug && active.unread_count > 0
+        );
+
+        if (!trackedCreatedAt && !hasUnreadCount) return;
+
+        markChatReadAndUpdateLocal(slug, trackedCreatedAt);
+    }, [markChatReadAndUpdateLocal]);
+
     const clearIncomingTypingUser = useCallback(
         (slug: string, username: string) => {
             const timerKey = `${slug}:${username}`;
@@ -348,25 +374,14 @@ export function useChatSocket({
     useEffect(() => {
         const handleVisibilityChange = () => {
             if (document.hidden) return;
-            const slug = activeChatSlugRef.current;
-            if (!slug || slug === 'saved') return;
-
-            const active = activeChatRef.current;
-            const trackedCreatedAt = unreadIncomingByChatRef.current.get(slug);
-            const hasUnreadCount = Boolean(
-                active && active.slug === slug && active.unread_count > 0
-            );
-
-            if (!trackedCreatedAt && !hasUnreadCount) return;
-
-            markChatReadAndUpdateLocal(slug, trackedCreatedAt);
+            markActiveChatRead();
         };
 
         document.addEventListener('visibilitychange', handleVisibilityChange);
         return () => {
             document.removeEventListener('visibilitychange', handleVisibilityChange);
         };
-    }, [markChatReadAndUpdateLocal]);
+    }, [markActiveChatRead]);
 
     useEffect(() => {
         if (!socket) return;
@@ -421,6 +436,9 @@ export function useChatSocket({
             });
 
             const isViewingChat = activeChatSlugRef.current === slug;
+            const isAtBottom = isNearBottomRefProp.current
+                ? isNearBottomRefProp.current.current
+                : true;
             const isFromOtherUser =
                 !normalizedMessage.isMine &&
                 (normalizedMessage.author_type === 'group' ||
@@ -428,6 +446,7 @@ export function useChatSocket({
             const shouldMarkRead =
                 !normalizedMessage.is_system &&
                 isViewingChat &&
+                isAtBottom &&
                 isFromOtherUser &&
                 slug !== 'saved' &&
                 !document.hidden;
@@ -436,13 +455,19 @@ export function useChatSocket({
                 !normalizedMessage.is_system &&
                 isFromOtherUser &&
                 slug !== 'saved' &&
-                (!isViewingChat || document.hidden);
+                (!isViewingChat || document.hidden || !isAtBottom);
+
+            if (isViewingChat && isFromOtherUser && !normalizedMessage.is_system && !document.hidden) {
+                playIncomingMessageSound();
+            }
 
             if (shouldMarkRead) {
-                playIncomingMessageSound();
                 markChatReadAndUpdateLocal(slug, rawMsg.created_at);
             } else if (countsAsUnread) {
-                unreadIncomingByChatRef.current.set(slug, rawMsg.created_at);
+                const prevTracked = unreadIncomingByChatRef.current.get(slug);
+                if (!prevTracked || isCreatedBeforeOrAt(prevTracked, rawMsg.created_at)) {
+                    unreadIncomingByChatRef.current.set(slug, rawMsg.created_at);
+                }
             }
 
             const isGroupAuthor = rawMsg.author_type === 'group';
@@ -803,5 +828,6 @@ export function useChatSocket({
         typingUsers,
         typingUsersByChat,
         handleTyping,
+        markActiveChatRead,
     };
 }

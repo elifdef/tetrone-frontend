@@ -1,6 +1,8 @@
 import { useMemo, useCallback, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
-import ChatScrollContainer from '@/features/chat/components/ChatScrollContainer.jsx';
+import ChatScrollContainer, {
+    type ChatNewMessagePreview,
+} from './ChatScrollContainer';
 import MessageItem from './MessageItem';
 import ChatComposer from './ChatComposer';
 import type { ChatComposerProps } from './ChatComposer';
@@ -10,6 +12,7 @@ import PinnedMessageBanner from './window/PinnedMessageBanner';
 import { useLocalMessageSearch } from './hooks/useLocalMessageSearch';
 import type { ChatDraftText } from './hooks/useChatDrafts';
 import { groupMessagesByDay } from './utils/messageGrouper';
+import { getPlainText } from './utils/messageParser';
 import type { ChatData, ChatMessageItem } from '@/types/chat';
 import type { UserData } from '@/types/user';
 
@@ -36,9 +39,12 @@ export interface ChatWindowProps extends Omit<ChatComposerProps, 'myself' | 'act
     setReplyingTo: (msg: ChatMessageItem) => void;
     togglePin: (uuid: string) => void;
     isTyping?: boolean;
+    isLoadingInitial?: boolean;
     isLoadingMore?: boolean;
     hasMoreMessages?: boolean;
     onLoadMore?: () => void;
+    onNearBottomChange?: (isNearBottom: boolean) => void;
+    onJumpToBottom?: () => void;
     canWrite?: boolean;
     cantWriteReason?: string;
     onOpenInfo?: () => void;
@@ -65,9 +71,12 @@ export default function ChatWindow(props: ChatWindowProps) {
         setReplyingTo,
         togglePin,
         isTyping = false,
+        isLoadingInitial = false,
         isLoadingMore = false,
         hasMoreMessages = false,
         onLoadMore,
+        onNearBottomChange,
+        onJumpToBottom,
         canWrite = true,
         cantWriteReason,
         onOpenInfo,
@@ -98,6 +107,73 @@ export default function ChatWindow(props: ChatWindowProps) {
     const pinnedMessage = useMemo(() => messages.find((m) => m.is_pinned), [messages]);
     const typingLabel = getTypingText(activeChat, isTyping);
 
+    const firstMessageKey = messages.length > 0 ? messages[0].uuid : null;
+    const latestMessage = messages.length > 0 ? messages[messages.length - 1] : null;
+    const latestMessageKey = latestMessage?.uuid ?? null;
+
+    const latestMessageIsMine = useMemo(() => {
+        if (!latestMessage || latestMessage.is_system) return false;
+        if (latestMessage.isMine) return true;
+        return Boolean(
+            currentUser?.username &&
+                latestMessage.author_type !== 'group' &&
+                latestMessage.author?.username === currentUser.username
+        );
+    }, [latestMessage, currentUser?.username]);
+
+    const latestMessagePreview = useMemo<ChatNewMessagePreview | null>(() => {
+        if (!latestMessage) return null;
+
+        const authorName = latestMessage.is_system
+            ? null
+            : latestMessage.author_type === 'group'
+              ? getPlainText(activeChat.title)
+              : latestMessage.isMine
+                ? currentUser?.first_name || currentUser?.username || null
+                : latestMessage.author?.first_name ||
+                  latestMessage.author?.username ||
+                  activeChat.target_user?.first_name ||
+                  activeChat.target_user?.username ||
+                  null;
+
+        const plainText = getPlainText(latestMessage.text);
+        let fallbackText = '';
+        if (!plainText) {
+            if ((latestMessage.files?.length ?? 0) > 0) {
+                const firstType = latestMessage.files?.[0]?.type || '';
+                if (firstType.startsWith('image/')) {
+                    fallbackText = t('common.photo');
+                } else if (firstType.startsWith('video/')) {
+                    fallbackText = t('common.video');
+                } else if (firstType.startsWith('audio/')) {
+                    fallbackText = t('common.audio');
+                } else {
+                    fallbackText = t('common.document');
+                }
+            } else if (latestMessage.shareable) {
+                fallbackText =
+                    latestMessage.shareable.type === 'post'
+                        ? t('common.post')
+                        : latestMessage.shareable.type === 'comment'
+                          ? t('common.comment')
+                          : t('common.attachment');
+            }
+        }
+
+        return {
+            uuid: latestMessage.uuid,
+            authorName,
+            text: plainText || fallbackText || null,
+        };
+    }, [
+        latestMessage,
+        activeChat.title,
+        activeChat.target_user,
+        currentUser?.first_name,
+        currentUser?.username,
+        t,
+    ]);
+
     const groupedMessageDays = useMemo(
         () => groupMessagesByDay(filteredMessages, currentUser, activeChat, i18n.language || 'uk-UA') as GroupedMessageDay[],
         [filteredMessages, currentUser, activeChat, i18n.language]
@@ -125,11 +201,12 @@ export default function ChatWindow(props: ChatWindowProps) {
     );
 
     const canPinMessages = Boolean(
-        !activeChat.is_group ||
-            pinnedMessage?.can_pin ||
-            activeChat.my_permissions?.pin_messages ||
-            activeChat.my_role === 'owner' ||
-            activeChat.my_role === 'admin'
+        activeChat.can_pin ??
+            (!activeChat.is_group ||
+                pinnedMessage?.can_pin ||
+                activeChat.my_permissions?.pin_messages ||
+                activeChat.my_role === 'owner' ||
+                activeChat.my_role === 'admin')
     );
 
     const handleToggleItemSelect = useCallback((itemUuids: string[], currentlySelected: boolean) => {
@@ -188,11 +265,20 @@ export default function ChatWindow(props: ChatWindowProps) {
             />
 
             <ChatScrollContainer
+                chatKey={activeChat.slug}
                 messagesLength={messages.length}
                 isLoadingMore={isLoadingMore}
-                isLoadingInitial={false}
+                isLoadingInitial={isLoadingInitial}
                 hasMore={hasMoreMessages}
                 onLoadMore={onLoadMore}
+                firstMessageKey={firstMessageKey}
+                latestMessageKey={latestMessageKey}
+                latestMessageIsMine={latestMessageIsMine}
+                latestMessagePreview={latestMessagePreview}
+                externalUnreadCount={activeChat.unread_count}
+                disableAutoScroll={Boolean(isSearchOpen && messageSearchQuery.trim())}
+                onNearBottomChange={onNearBottomChange}
+                onJumpToBottom={onJumpToBottom}
                 className="relative flex flex-col flex-1 min-h-[460px] max-h-[calc(100vh-225px)] overflow-y-auto custom-scrollbar bg-bg-box px-[10px] py-[8px]"
             >
                 {floatingDateLabel && (
