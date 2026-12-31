@@ -225,6 +225,7 @@ export function useChatPage() {
         }
 
         let isCancelled = false;
+        const controller = new AbortController();
         isNearBottomRef.current = true;
         setIsLoadingInitial(true);
         setIsLoadingMore(false);
@@ -237,9 +238,9 @@ export function useChatPage() {
         }
 
         chatService
-            .getMessages(activeChatSlug, 1)
+            .getMessages(activeChatSlug, 1, null, controller.signal)
             .onSuccess((res) => {
-                if (isCancelled) return;
+                if (isCancelled || controller.signal.aborted) return;
                 const authors = res?.authors ?? {};
 
                 if (res?.chat) {
@@ -264,7 +265,7 @@ export function useChatPage() {
 
                 if (activeChatSlug !== 'saved' && !document.hidden) {
                     chatService.markAsRead(activeChatSlug).onSuccess(() => {
-                        if (isCancelled) return;
+                        if (isCancelled || controller.signal.aborted) return;
                         setChats((prev) =>
                             prev.map((c) =>
                                 c.slug === activeChatSlug
@@ -288,13 +289,14 @@ export function useChatPage() {
                 }
             })
             .onError((err) => {
-                if (isCancelled) return;
+                if (isCancelled || controller.signal.aborted || err?.code === 'ERR_ABORTED') return;
                 setIsLoadingInitial(false);
                 notifyError(t(`code.${err?.code || 'ERR_UNKNOWN'}`));
             });
 
         return () => {
             isCancelled = true;
+            controller.abort();
             if (socket) {
                 socket.emit('chat:leave', { chat_slug: activeChatSlug });
             }

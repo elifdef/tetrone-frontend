@@ -14,7 +14,6 @@ export interface ChatTabsProps {
     onSelectChat: (slug: string) => void;
     onCloseChatTab: (e: MouseEvent<HTMLButtonElement>, slug: string) => void;
     onBackToInbox: () => void;
-    onOpenInfo?: () => void;
 }
 
 export default function ChatTabs({
@@ -25,7 +24,6 @@ export default function ChatTabs({
     onSelectChat,
     onCloseChatTab,
     onBackToInbox,
-    onOpenInfo,
 }: ChatTabsProps) {
     const { t } = useTranslation();
 
@@ -119,17 +117,6 @@ export default function ChatTabs({
                 })}
             </div>
 
-            {activeChat && (
-                <div className="flex items-center pb-[6px] text-[11px] shrink-0">
-                    <button
-                        type="button"
-                        onClick={onOpenInfo}
-                        className="bg-transparent border-none p-0 text-[11px] text-theme-link hover:underline cursor-pointer"
-                    >
-                        {t('chat.tabs.info')}
-                    </button>
-                </div>
-            )}
-        </div>
+            </div>
     );
 }

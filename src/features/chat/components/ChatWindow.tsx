@@ -1,4 +1,4 @@
-import { useMemo, useCallback, type Dispatch, type SetStateAction } from 'react';
+import { useState, useMemo, useCallback, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import ChatScrollContainer, {
     type ChatNewMessagePreview,
@@ -20,6 +20,12 @@ interface GroupedMessageDay {
     dateKey: string;
     label: string;
     items: ChatMessageItem[];
+}
+
+interface ScrollTargetState {
+    chatSlug: string;
+    uuid: string;
+    key: number;
 }
 
 export interface ChatWindowProps extends Omit<ChatComposerProps, 'myself' | 'activeChat' | 'canSendAsGroup' | 'targetUser' | 'targetAvatar' | 'text' | 'setText'> {
@@ -87,20 +93,48 @@ export default function ChatWindow(props: ChatWindowProps) {
         onOpenReportModal,
     } = props;
 
+    const [scrollTarget, setScrollTarget] = useState<ScrollTargetState | null>(null);
+
+    const handleScrollToMessage = useCallback(
+        (uuid: string) => {
+            setScrollTarget((prev) => ({
+                chatSlug: activeChat.slug,
+                uuid,
+                key: (prev?.key ?? 0) + 1,
+            }));
+            onScrollToMessage?.(uuid);
+        },
+        [activeChat.slug, onScrollToMessage]
+    );
+
+    const activeScrollTarget =
+        scrollTarget?.chatSlug === activeChat.slug ? scrollTarget : null;
+
     const {
         isSearchOpen,
         toggleSearch,
         messageSearchQuery,
         setMessageSearchQuery,
-        matchedMessageUuids,
-    } = useLocalMessageSearch(messages);
+        matchCount,
+        activeMatchIndex,
+        activeMatchUuid,
+        hasJumpedToActive,
+        isScanningHistory,
+        jumpToActiveMatch,
+        handleSearchSubmit,
+        loadOlderAndFindMatch,
+        goToPrevMatch,
+        goToNextMatch,
+    } = useLocalMessageSearch(messages, {
+        resetKey: activeChat.slug,
+        hasMoreMessages,
+        isLoadingMore,
+        onLoadMore,
+        onScrollToMessage: handleScrollToMessage,
+    });
 
-    const filteredMessages = useMemo(() => {
-        const trimmedQuery = messageSearchQuery.trim();
-        if (!isSearchOpen || !trimmedQuery) return messages;
-        const matchedSet = new Set(matchedMessageUuids);
-        return messages.filter((msg) => matchedSet.has(msg.uuid));
-    }, [isSearchOpen, messageSearchQuery, matchedMessageUuids, messages]);
+    const highlightedMessageUuid =
+        isSearchOpen && hasJumpedToActive ? activeMatchUuid : null;
 
     const { t, i18n } = useTranslation();
 
@@ -175,8 +209,8 @@ export default function ChatWindow(props: ChatWindowProps) {
     ]);
 
     const groupedMessageDays = useMemo(
-        () => groupMessagesByDay(filteredMessages, currentUser, activeChat, i18n.language || 'uk-UA') as GroupedMessageDay[],
-        [filteredMessages, currentUser, activeChat, i18n.language]
+        () => groupMessagesByDay(messages, currentUser, activeChat, i18n.language || 'uk-UA') as GroupedMessageDay[],
+        [messages, currentUser, activeChat, i18n.language]
     );
 
     const floatingDateLabel = groupedMessageDays.length > 0
@@ -251,7 +285,17 @@ export default function ChatWindow(props: ChatWindowProps) {
             <ChatSearchBar
                 isOpen={isSearchOpen}
                 query={messageSearchQuery}
+                matchCount={matchCount}
+                activeMatchIndex={activeMatchIndex}
+                hasMoreHistory={hasMoreMessages}
+                isLoadingMore={isLoadingMore}
+                isScanningHistory={isScanningHistory}
                 onChange={setMessageSearchQuery}
+                onFind={jumpToActiveMatch}
+                onSubmit={handleSearchSubmit}
+                onPrevMatch={goToPrevMatch}
+                onNextMatch={goToNextMatch}
+                onLoadMoreHistory={loadOlderAndFindMatch}
                 onClose={toggleSearch}
             />
 
@@ -260,7 +304,7 @@ export default function ChatWindow(props: ChatWindowProps) {
                 activeChat={activeChat}
                 currentUser={currentUser}
                 canUnpin={canPinMessages}
-                onScrollToMessage={onScrollToMessage}
+                onScrollToMessage={handleScrollToMessage}
                 onUnpin={togglePin}
             />
 
@@ -271,6 +315,8 @@ export default function ChatWindow(props: ChatWindowProps) {
                 isLoadingInitial={isLoadingInitial}
                 hasMore={hasMoreMessages}
                 onLoadMore={onLoadMore}
+                scrollToUuid={activeScrollTarget?.uuid ?? null}
+                scrollRequestKey={activeScrollTarget?.key ?? 0}
                 firstMessageKey={firstMessageKey}
                 latestMessageKey={latestMessageKey}
                 latestMessageIsMine={latestMessageIsMine}
@@ -291,13 +337,7 @@ export default function ChatWindow(props: ChatWindowProps) {
 
                 {groupedMessageDays.length === 0 ? (
                     <div className="p-[24px] text-center text-[11px] text-text-muted italic">
-                        {isSearchOpen && messageSearchQuery ? (
-                            t('chat.empty.search_no_results')
-                        ) : activeChat?.is_saved ? (
-                            t('chat.saved_meme')
-                        ) : (
-                            t('chat.empty.messages')
-                        )}
+                        {activeChat?.is_saved ? t('chat.saved_meme') : t('chat.empty.messages')}
                     </div>
                 ) : (
                     <div className="flex flex-col gap-[6px]">
@@ -317,6 +357,10 @@ export default function ChatWindow(props: ChatWindowProps) {
                                     {dayGroup.items.map((msg) => {
                                         const itemUuids = msg.bundleUuids || [msg.uuid];
                                         const isItemSelected = itemUuids.every((u: string) => selectedMessageUuids.includes(u));
+                                        const isItemHighlighted = Boolean(
+                                            highlightedMessageUuid &&
+                                                itemUuids.includes(highlightedMessageUuid)
+                                        );
                                         return (
                                             <MessageItem
                                                 key={msg.uuid}
@@ -324,6 +368,7 @@ export default function ChatWindow(props: ChatWindowProps) {
                                                 myself={currentUser}
                                                 activeChat={activeChat}
                                                 isSelected={isItemSelected}
+                                                isHighlighted={isItemHighlighted}
                                                 onToggleSelect={handleToggleItemSelect}
                                                 onToggleImportant={handleToggleBundleImportant}
                                                 onForward={onStartForward}

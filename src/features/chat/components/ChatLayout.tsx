@@ -76,7 +76,6 @@ export default function ChatLayout(props: ChatLayoutProps) {
         setPendingForward,
         handleStartForward,
         handleReportMessage,
-        onOpenInfo,
         onScrollToMessage,
     } = props;
 
@@ -119,7 +118,6 @@ export default function ChatLayout(props: ChatLayoutProps) {
                         onSelectChat={handleSelectChat}
                         onCloseChatTab={handleCloseChatTab}
                         onBackToInbox={handleBackToInbox}
-                        onOpenInfo={onOpenInfo}
                     />
                 </div>
             </div>

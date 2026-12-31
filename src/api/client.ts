@@ -249,6 +249,21 @@ export default function fetchClient<T extends object = Record<string, unknown>>(
             return responseData;
         })
         .catch((error: unknown): ApiResponse<T> => {
+            const isAborted =
+                Boolean(customConfig.signal?.aborted) ||
+                (error instanceof Error && error.name === 'AbortError') ||
+                (typeof DOMException !== 'undefined' &&
+                    error instanceof DOMException &&
+                    error.name === 'AbortError');
+
+            if (isAborted) {
+                return {
+                    status: 0,
+                    code: 'ERR_ABORTED',
+                    ok: false,
+                } as ApiResponse<T>;
+            }
+
             const errorData = {
                 status: 0,
                 code: 'ERR_NETWORK',

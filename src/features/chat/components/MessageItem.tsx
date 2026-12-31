@@ -212,9 +212,16 @@ export default React.memo(function MessageItem({
                 id={`msg2-${msg.uuid}`}
                 data-msg-id={msg.uuid}
                 data-system-message="true"
+                data-search-highlight={isHighlighted ? 'true' : undefined}
                 className="flex justify-center px-[12px] py-[4px] my-[4px]"
             >
-                <div className="max-w-[85%] px-[10px] py-[3px] bg-bg-page border border-border text-[10px] text-text-muted text-center">
+                <div
+                    className={`max-w-[85%] px-[10px] py-[3px] border text-[10px] text-text-muted text-center transition-colors ${
+                        isHighlighted
+                            ? 'bg-[rgba(91,155,213,0.26)] border-theme-link ring-2 ring-inset ring-theme-link'
+                            : 'bg-bg-page border-border'
+                    }`}
+                >
                     <RichText
                         text={systemTextDoc}
                         className="post-text [&_p]:inline [&_p]:m-0"
@@ -236,11 +243,11 @@ export default React.memo(function MessageItem({
                 msg.isSameAuthor
                     ? 'same-author pt-[2px] pb-[2px]'
                     : 'mt-[4px] py-[4px]'
-            } ${
+            } ${isHighlighted ? 'ring-2 ring-inset ring-theme-link' : ''} ${
                 isSelected
                     ? 'bg-[rgba(91,155,213,0.22)]'
                     : isHighlighted
-                        ? 'bg-[rgba(91,155,213,0.26)] ring-1 ring-inset ring-theme-link'
+                        ? 'bg-[rgba(91,155,213,0.26)]'
                         : !msg.isMine && !msg.read_at && msg.status !== 'read'
                             ? 'bg-[rgba(91,155,213,0.1)]'
                             : 'hover:bg-bg-hover'
